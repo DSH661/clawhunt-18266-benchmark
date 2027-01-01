@@ -1,0 +1,824 @@
+{
+ "package": "Nest Harbor benchmark package #18266 / source order #09253",
+ "policy_version": "nest-package-check-v1",
+ "parts_total": 5,
+ "parts_present": 5,
+ "checks_total": 132,
+ "checks_passed": 132,
+ "parts": {
+  "task": {
+   "checks": 30,
+   "passed": 30
+  },
+  "solution": {
+   "checks": 8,
+   "passed": 8
+  },
+  "verification": {
+   "checks": 46,
+   "passed": 46
+  },
+  "harbor": {
+   "checks": 37,
+   "passed": 37
+  },
+  "provenance": {
+   "checks": 11,
+   "passed": 11
+  }
+ },
+ "checks": [
+  {
+   "part": "task",
+   "item": "TASK.md exists and is substantial",
+   "ok": true,
+   "detail": "14287 chars"
+  },
+  {
+   "part": "task",
+   "item": "TASK.md documents: 权限矩阵",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "TASK.md documents: 哈希链",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "TASK.md documents: PII",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "TASK.md documents: 数据主体权利",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "TASK.md documents: check --deploy",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "TASK.md documents: 22 条",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "TASK.md documents: 四眼",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "TASK.md documents: 状态机",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "docs/baseline.md & docs/repro.md exist",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "repro.md states Docker/Harbor not executed on authoring host",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: manage.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: nest/settings.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: nest/urls.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: apps/accounts/models.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: apps/posts/views.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: apps/reports/views.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: apps/messages/views.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: apps/auditlog/models.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: scripts/seed.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: scripts/ensure_db.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: requirements.txt",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: Dockerfile",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: docker-compose.yml",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial file present: Makefile",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "legacy test file byte-identical across initial / reference / verifier goldens",
+   "ok": true,
+   "detail": "22 tests"
+  },
+  {
+   "part": "task",
+   "item": "legacy test file defines exactly 22 tests (L01-L22)",
+   "ok": true,
+   "detail": "22"
+  },
+  {
+   "part": "task",
+   "item": "initial trusts X-Admin header; reference does not",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial lacks audit chain module; reference has it",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "task",
+   "item": "initial has no reference 0002 migrations (0 vs 5)",
+   "ok": true,
+   "detail": "0 vs 5"
+  },
+  {
+   "part": "solution",
+   "item": "reference workspace present",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "solution",
+   "item": "file present: solution/DESIGN.md",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "solution",
+   "item": "file present: solution/BENCHMARKS.md",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "solution",
+   "item": "file present: solution/reference-solution.patch",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "solution",
+   "item": "patch touches >= 10 files",
+   "ok": true,
+   "detail": "26 files"
+  },
+  {
+   "part": "solution",
+   "item": "patch adds encrypted field + audit chain + 0002 migrations",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "solution",
+   "item": "patch applies cleanly to task/initial and reproduces solution/reference byte-for-byte",
+   "ok": true,
+   "detail": "patched files=76 reference files=76 equal=True"
+  },
+  {
+   "part": "solution",
+   "item": "solve.sh present with git/patch fallback",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: run_verifier.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: common.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: actors.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: check_discrimination.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: goldens.json",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: checks_goldens.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: checks_authz.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: checks_session.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: checks_input.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: checks_pii.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: checks_privacy.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: checks_audit.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: checks_regression.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier module present: checks_perf.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "goldens.json holds deterministic seed goldens",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "report.json: reference 71/71 PASS",
+   "ok": true,
+   "detail": "{'total': 71, 'passed': 71, 'failed': 0, 'by_group': {'G': {'total': 11, 'passed': 11, 'failed': 0}, 'P': {'total': 15, 'passed': 15, 'failed': 0}, 'C': {'total': 10, 'passed': 10, 'failed': 0}, 'I': {'total': 14, 'passed': 14, 'failed': 0}, 'D': {'total': 5, 'passed': 5, 'failed': 0}, 'E': {'total'"
+  },
+  {
+   "part": "verification",
+   "item": "initial-report.json: initial 18/71 FAIL (empty submission fails)",
+   "ok": true,
+   "detail": "{'total': 71, 'passed': 18, 'failed': 53, 'by_group': {'G': {'total': 11, 'passed': 11, 'failed': 0}, 'P': {'total': 15, 'passed': 1, 'failed': 14}, 'C': {'total': 10, 'passed': 2, 'failed': 8}, 'I': {'total': 14, 'passed': 0, 'failed': 14}, 'D': {'total': 5, 'passed': 0, 'failed': 5}, 'E': {'total'"
+  },
+  {
+   "part": "verification",
+   "item": "both reports contain the complete 71-check ID set",
+   "ok": true,
+   "detail": "71/71"
+  },
+  {
+   "part": "verification",
+   "item": "reports record environment versions (django/drf/psycopg/postgresql)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "initial passes all functional goldens G (11/11) and legacy R (3/3)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "initial fails all PII D (5/5), privacy E (4/4), audit U (4/4)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "discrimination overall_ok=true with 10 variants",
+   "ok": true,
+   "detail": "variants_ok=10/10"
+  },
+  {
+   "part": "verification",
+   "item": "9 shortcut variants S1-S9 expect FAIL and all hit must_fail",
+   "ok": true,
+   "detail": "['S1-transport-only', 'S2-no-object-authz', 'S3-permissive-admin', 'S4-md5-only', 'S5-db-plaintext', 'S6-token-immortal', 'S7-unchained-audit', 'S8-delete-flag-only', 'S9-no-four-eyes-state']"
+  },
+  {
+   "part": "verification",
+   "item": "ALT second correct implementation expects PASS and passes 71/71",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "verifier/variants contains 10 variant dirs with variant.json",
+   "ok": true,
+   "detail": "10"
+  },
+  {
+   "part": "verification",
+   "item": "mutation-report.json: 14 code mutants, all killed, alive=0",
+   "ok": true,
+   "detail": "total=14 killed=14"
+  },
+  {
+   "part": "verification",
+   "item": "mutation-report lists per-mutant failing checks",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/verifier-initial.log",
+   "ok": true,
+   "detail": "7865 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/verifier-reference.log",
+   "ok": true,
+   "detail": "361 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/discrimination.log",
+   "ok": true,
+   "detail": "1346 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/mutation.log",
+   "ok": true,
+   "detail": "1846 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/clean-repro.log",
+   "ok": true,
+   "detail": "655 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/check_package.log",
+   "ok": true,
+   "detail": "659 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/milestones.log",
+   "ok": true,
+   "detail": "2248 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/legacy-tests.log",
+   "ok": true,
+   "detail": "1206 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/trial.log",
+   "ok": true,
+   "detail": "895 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/patch-apply.log",
+   "ok": true,
+   "detail": "1789 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/bench.log",
+   "ok": true,
+   "detail": "854 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/model-trial.log",
+   "ok": true,
+   "detail": "794 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "raw log present & non-empty: logs/model-trial-verifier.log",
+   "ok": true,
+   "detail": "735 bytes"
+  },
+  {
+   "part": "verification",
+   "item": "logs/verifier-reference.log records 71/71 PASS",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "logs/verifier-initial.log records 18/71 PASS, 53 failed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "logs/clean-repro.log ends with clean-repro: OK",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "logs/discrimination.log ends with overall_ok=True",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "logs/mutation.log ends with killed=14 alive=0",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "verification",
+   "item": "logs/milestones.log shows 7 checkpoints OK",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "task.toml parses; task_id=18266; verifier_checks=71",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "task.toml has [metadata]/[verifier]/[agent]/[environment]",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "instruction.md present & points to TASK.md + verifier",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "environment/Dockerfile + README present (states not executed locally)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "tests/test.sh present and invokes verifier",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "bash -n syntax check passes for solve.sh and test.sh",
+   "ok": true,
+   "detail": "[('solution/solve.sh', True), ('tests/test.sh', True)]"
+  },
+  {
+   "part": "harbor",
+   "item": "present: milestones/milestones.md",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "present: milestones/dag.md",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "present: milestones/checkpoints/_lib.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "present: milestones/checkpoints/README.md",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "7 executable checkpoint scripts checkpoint_m0..m6 present & wired to verifier",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "milestones.md covers M0-M6 + dependency DAG + pass criteria",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "logs/milestones.log exists (checkpoint run evidence)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "present: records/timeline.json",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "present: records/timestamps.md",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "present: records/tokens.json",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "present: records/tokens.md",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "present: records/trajectory_template.json",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "timeline.json: >=8 stages with start/end/elapsed and wait fields",
+   "ok": true,
+   "detail": "15 stages"
+  },
+  {
+   "part": "harbor",
+   "item": "timeline records real verifier wait seconds (lockout 3.6s / TTL 2.6s) and pg.lock waits",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "tokens.json: estimated/actual usage table present",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "trajectory template has stage/timestamps/wait/token fields",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "trial: TRIAL.md + trial.json present",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "trial covers empty(initial FAIL), partial(FAIL), full reference(PASS)",
+   "ok": true,
+   "detail": "[('empty (initial workspace, untouched)', 18, 'FAIL'), ('partial (M1-M3 + workflows only; DB plaintext, audit unchained, erasure keeps PII)', 64, 'FAIL'), ('full (solution/reference, complete fix)', 71, 'PASS')]"
+  },
+  {
+   "part": "harbor",
+   "item": "trial records timestamps, wait seconds, tokens and failure points",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "trial records the independent model trial (session id, model, verdict)",
+   "ok": true,
+   "detail": "FAIL"
+  },
+  {
+   "part": "harbor",
+   "item": "model-trial artifact present: trial/model-trial/README.md",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "model-trial artifact present: trial/model-trial/prompt.txt",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "model-trial artifact present: trial/model-trial/transcript.json",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "model-trial artifact present: trial/model-trial/process.md",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "model-trial artifact present: trial/model-trial/session-meta.json",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "model-trial artifact present: trial/model-trial/diff.patch",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "model-trial artifact present: trial/model-trial/verifier-report.json",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "model-trial artifact present: trial/model-trial/safety-scan.json",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "harbor",
+   "item": "audit/ANTI_CHEAT.md + anti_cheat_checks.json present",
+   "ok": true,
+   "detail": "20 checks"
+  },
+  {
+   "part": "harbor",
+   "item": "anti-cheat: every check has evidence and passes",
+   "ok": true,
+   "detail": "20 checks"
+  },
+  {
+   "part": "harbor",
+   "item": "verifier never imports target project (apps.* / nest)",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "part": "provenance",
+   "item": "LICENSE is MIT",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "provenance",
+   "item": "LICENSE explicitly grants AI training/evaluation/modification (EN + ZH)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "provenance",
+   "item": "SOURCES.md: original + synthetic data + no real data/PII + MIT",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "provenance",
+   "item": "THIRD-PARTY.md lists Django/DRF/psycopg and no bundled third-party code",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "provenance",
+   "item": "UNIQUENESS.md present (>= 800 chars)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "provenance",
+   "item": "rubric.json parses and covers the 6 Harbor acceptance criteria / 100 points",
+   "ok": true,
+   "detail": "6 items"
+  },
+  {
+   "part": "provenance",
+   "item": "rubric.md present and maps criteria to evidence",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "provenance",
+   "item": "README.md documents 71/71, initial score, Harbor layout, check_package",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "provenance",
+   "item": "package file count in sane range (110..320) and no file > 2 MB",
+   "ok": true,
+   "detail": "254 files"
+  },
+  {
+   "part": "provenance",
+   "item": "no private keys / API tokens / literal bearer secrets in package text files",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "part": "provenance",
+   "item": "task/instruction/README/solution/verifier contain no authoring-host absolute paths",
+   "ok": true,
+   "detail": "[]"
+  }
+ ]
+}

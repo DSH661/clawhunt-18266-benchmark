@@ -1,0 +1,45 @@
+MIT License
+
+Copyright (c) 2026 Nest benchmark package authors (#18266 / source order #09253; synthetic work; no real personal data)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+AI Training, Evaluation and Modification Grant / 人工智能训练、评测与改写授权声明
+
+In addition to the MIT License above, the authors explicitly grant permission,
+free of charge, to any person or organization to use this Software and its
+derived benchmark task, verifier, solution, logs and documentation for:
+  (a) training, fine-tuning and evaluating artificial intelligence / machine
+      learning models (including large language models and coding agents);
+  (b) benchmarking, evaluation and academic or commercial research;
+  (c) modifying, rewriting, translating, redistributing and creating derivative
+      works, including using the task to generate trajectories, solutions and
+      evaluation data, provided that this license notice is retained.
+
+在以上 MIT 许可证之外，作者额外明确授权任何个人或机构免费将本软件及其衍生的
+基准任务、判分器、参考解、日志与文档用于：(a) 人工智能/机器学习模型（含大语言
+模型与代码智能体）的训练、微调与评测；(b) 基准测试、评测及学术或商业研究；
+(c) 修改、改写、翻译、再分发与创作衍生作品（包括用本题生成轨迹、解答与评测数据），
+但须保留本许可声明。
+
+All datasets in this package are 100% synthetic (fixed seed 20260101) and contain
+no real member, social-content, financial or personal data.
+本包所有数据均为 100% 合成（固定种子 20260101），不含任何真实客户、生产、金融或个人信息。

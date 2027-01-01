@@ -1,0 +1,192 @@
+{
+ "policy_version": "nest-rubric-v1",
+ "title": "Nest 社交内容社区 · 安全加固与合规改造（#18266 / 来源单号 #09253）验收 rubric",
+ "pass_rule": "6 条来源验收标准逐条做『是/否』判定；全部为『是』= 通过（任一为『否』= 不通过）。总分 100 = 验收标准 6×12 分（72）+ 证据与工程质量 28 分。",
+ "total_points": 100,
+ "score": 100,
+ "verdict": "pass",
+ "criteria": [
+  {
+   "id": "AC1",
+   "harbor_criterion": "一个 Harbor 任务环境「社交内容·安全加固与合规改造」：任务说明、环境、参考解、判分测试齐全，环境可稳定复现",
+   "weight": 12,
+   "verdict": "yes",
+   "score": 12,
+   "deliverables": [
+    "task.toml",
+    "instruction.md",
+    "environment/Dockerfile",
+    "task/TASK.md",
+    "task/docs/{baseline,repro}.md",
+    "task/initial/",
+    "solution/reference/",
+    "solution/reference-solution.patch",
+    "verifier/",
+    "tests/test.sh",
+    "solution/solve.sh"
+   ],
+   "verification": "tools/check_package.py --no-write -> 5/5 parts present + manifest ok (254 files); logs/clean-repro.log 在全新临时拷贝复跑（manifest ok -> git apply -> migrate -> 22 条遗留测试 OK -> verifier initial 18/71 FAIL -> reference 71/71 PASS -> clean-repro: OK）；原生 PostgreSQL 16.10 实测，Docker/Harbor 未在本机执行已如实注明（task/docs/repro.md）。",
+   "evidence": [
+    "README.md",
+    "task/TASK.md",
+    "task/docs/repro.md",
+    "logs/clean-repro.log",
+    "logs/check_package.log",
+    "package-report.json",
+    "MANIFEST.sha256"
+   ]
+  },
+  {
+   "id": "AC2",
+   "harbor_criterion": "参考解通过判分，空提交不通过",
+   "weight": 12,
+   "verdict": "yes",
+   "score": 12,
+   "deliverables": [
+    "solution/reference/",
+    "verifier/report.json",
+    "verifier/initial-report.json"
+   ],
+   "verification": "verifier/run_verifier.py --target solution/reference -> 71/71 PASS（64.2 s）；--target task/initial -> 18/71 PASS、53 FAIL（overall FAIL，38.2 s）；trial 三档 empty 18/71 FAIL / partial 64/71 FAIL（None）/ full 71/71 PASS；独立模型试做 FAIL 69/71",
+   "evidence": [
+    "verifier/report.json",
+    "verifier/initial-report.json",
+    "logs/verifier-reference.log",
+    "logs/verifier-initial.log",
+    "trial/trial.json",
+    "trial/model-trial/verifier-report.json",
+    "logs/model-trial-verifier.log"
+   ]
+  },
+  {
+   "id": "AC3",
+   "harbor_criterion": "测试经变异测试验证并附结果",
+   "weight": 12,
+   "verdict": "yes",
+   "score": 12,
+   "deliverables": [
+    "tools/mutate_tests.py",
+    "verifier/mutation-report.json",
+    "verifier/check_discrimination.py",
+    "verifier/discrimination-report.json",
+    "verifier/variants/"
+   ],
+   "verification": "14 个单缺陷变异体 M01–M14：killed=14, alive=0（1148.9 s，每个命中 expected_kill 并记录 failing_checks）；判别度 10 变体：S1–S9 全部 overall=FAIL 且 must_fail_missing=[]，ALT 第二套正确实现（手写 PBKDF2 / SHA-512 流加密 / 原生 SQL token 查表与审计链 / 表驱动权限）71/71 PASS，overall_ok=True（828.0 s）。",
+   "evidence": [
+    "verifier/mutation-report.json",
+    "verifier/discrimination-report.json",
+    "logs/mutation.log",
+    "logs/discrimination.log"
+   ]
+  },
+  {
+   "id": "AC4",
+   "harbor_criterion": "附里程碑拆解、依赖图、各里程碑检查点",
+   "weight": 12,
+   "verdict": "yes",
+   "score": 12,
+   "deliverables": [
+    "milestones/milestones.md",
+    "milestones/dag.md",
+    "milestones/checkpoints/checkpoint_m0.py … m6.py",
+    "milestones/checkpoints/_lib.py"
+   ],
+   "verification": "7 个检查点脚本均真实调用独立 verifier（--only 子集断言 + 必要前置组）：M0 基线 G/R/F01 过且 P01/P04/C01/D01/F02 败；M1 P01–P15（15/15）；M2 C01–C10（10/10）；M3 I01–I14（14/14）；M4 G/P/C/E/D/U 全过（D5+U4）；M5 P+E 全过；M6 全量 71/71；logs/milestones.log 含 7 个 `OK: all expected checks behaved as required`。",
+   "evidence": [
+    "milestones/milestones.md",
+    "milestones/dag.md",
+    "milestones/checkpoints/",
+    "logs/milestones.log"
+   ]
+  },
+  {
+   "id": "AC5",
+   "harbor_criterion": "交付前完成一次模型试做与反作弊审计并附记录（含时间戳/等待时长/token）",
+   "weight": 12,
+   "verdict": "yes",
+   "score": 12,
+   "deliverables": [
+    "trial/TRIAL.md",
+    "trial/trial.json",
+    "trial/model-trial/",
+    "logs/trial.log",
+    "logs/model-trial.log",
+    "logs/model-trial-verifier.log",
+    "audit/ANTI_CHEAT.md",
+    "audit/anti_cheat_checks.json",
+    "records/timeline.json",
+    "records/timestamps.md",
+    "records/tokens.json",
+    "records/tokens.md",
+    "records/trajectory_template.json"
+   ],
+   "verification": "脚本化三档基线（真实 verifier）：empty 18/71 FAIL、partial 64/71 FAIL（None）、full 71/71 PASS。独立模型试做（`trial/model-trial/`）：session `ses_d2de04c9effecghwYio6majqAa`，model `opencode/crux-alpha-free`（variant max），90 条消息、工具调用 {\"read\": 49, \"ctx_search\": 4, \"ctx_execute\": 1, \"shell\": 22, \"glob\": 2, \"write\": 24, \"edit\": 20, \"grep\": 2}，起止 2027-01-01T16:40:22.626Z → 2027-01-01T17:40:49.953Z，token 取自 OpenCode 会话库（input 508582 / output 49179 / reasoning 89968 / cache_read 8880136，cost 0.0）；模型离场后官方 verifier 对冻结 workspace 判分 **FAIL 69/71**（failed=['D04', 'E04']，65.0s）；反作弊扫描 outside_path_access=0、forbidden_hits=0、network_hits=3、legacy_unchanged=True。 反作弊审计 20 项全部 pass 带证据（判分器不 import 目标、临时副本+一次性库、随机账号、遗留测试三处同哈希、SQL 预算线协议计数、变体/ALT/变异覆盖）。records/timeline.json 记录 15 阶段真实时间戳/耗时/有意等待（verifier C05 3.6s + C06 2.6s）；tokens 为字符估算并标注方法。",
+   "evidence": [
+    "trial/TRIAL.md",
+    "trial/trial.json",
+    "trial/model-trial/",
+    "audit/ANTI_CHEAT.md",
+    "audit/anti_cheat_checks.json",
+    "records/"
+   ]
+  },
+  {
+   "id": "AC6",
+   "harbor_criterion": "附来源与授权说明",
+   "weight": 12,
+   "verdict": "yes",
+   "score": 12,
+   "deliverables": [
+    "SOURCES.md",
+    "LICENSE",
+    "THIRD-PARTY.md",
+    "UNIQUENESS.md"
+   ],
+   "verification": "SOURCES：全原创、seed=20260101 纯合成（20,000 会员 / 24,000 帖 / 48,000 评论 / 40,000 关注 / 6,000 举报 / 30,000 私信）、无真实数据/PII/凭证、MIT；LICENSE：MIT + 中英文 AI 训练/评测/改写授权；THIRD-PARTY：随包第三方无，仅列依赖许可；UNIQUENESS：与电商模板题在业务域/模型/难点/判分器上的差异；包内秘密扫描 0 命中。",
+   "evidence": [
+    "SOURCES.md",
+    "LICENSE",
+    "THIRD-PARTY.md",
+    "UNIQUENESS.md"
+   ]
+  }
+ ],
+ "quality": [
+  {
+   "id": "Q1",
+   "item": "判分器独立性：不 import 目标，仅 HTTP/独立 psycopg/子进程/内嵌线协议计数代理；每次判分一次性副本+一次性数据库",
+   "points": 6,
+   "score": 6,
+   "evidence": "verifier/common.py::TargetContext + PgCountingProxy、tools/check_package.py [4/5]、audit AC01/AC02"
+  },
+  {
+   "id": "Q2",
+   "item": "71 项检查广度与零容差：G11/P15/C10/I14/D5/E4/U4/R3/F5；掩码金标准/计数精确/独立重算/EXPLAIN/并发",
+   "points": 6,
+   "score": 6,
+   "evidence": "verifier/checks_*.py、verifier/goldens.json、verifier/report.json"
+  },
+  {
+   "id": "Q3",
+   "item": "判别度与 ALT：9 个偷懒/不完整变体全部命中 must_fail；第二套结构不同的正确实现 71/71 通过",
+   "points": 6,
+   "score": 6,
+   "evidence": "verifier/discrimination-report.json、verifier/variants/ALT-raw-sql-alt-impl/"
+  },
+  {
+   "id": "Q4",
+   "item": "证据留存：logs/ 全部原始输出、MANIFEST.sha256、package-report.json、check_package 固定点",
+   "points": 5,
+   "score": 5,
+   "evidence": "logs/、MANIFEST.sha256、package-report.json、logs/check_package.log"
+  },
+  {
+   "id": "Q5",
+   "item": "如实披露：无 Docker/make/Harbor 实测（脚本仅静态校验）；脚本化基线 token 为字符估算并说明方法；模型试做记录保留真实会话与失败",
+   "points": 5,
+   "score": 5,
+   "evidence": "task/docs/repro.md、records/tokens.md、trial/TRIAL.md、trial/model-trial/README.md"
+  }
+ ],
+ "generated_at_utc": "2027-01-01T17:54:48Z"
+}

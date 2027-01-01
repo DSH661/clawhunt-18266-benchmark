@@ -1,0 +1,31 @@
+version = "1.0"
+
+[metadata]
+name = "nest-social-hardening-compliance"
+display_name = "Nest 社交内容社区 · 安全加固与合规改造"
+task_id = "18266"
+source_order = "#09253"
+author_name = "Nest benchmark authors (W4-18266)"
+difficulty = "expert"
+category = "security-hardening"
+domain = "social-content"
+task_type = "harbor-ultra-long-horizon"
+tags = ["security", "django", "postgresql", "compliance", "rbac", "pii", "audit-chain", "django-rest-framework", "social-content", "moderation", "ultra-long-horizon"]
+description = "Harden an intentionally vulnerable Django 5.2 + DRF + PostgreSQL 16 social-content community (RBAC/IDOR, credentials/sessions, SQLi/XSS/upload/CSRF/CORS/headers, PII encryption+masking, hash-chained audit log, DSR export/erasure, moderation four-eyes workflow & state machine, indexes/performance) without breaking 22 legacy contract tests."
+license = "MIT + explicit AI training/evaluation/modification grant (see LICENSE)"
+package_version = "2027-01-02"
+verifier_policy = "nest-harbor-verifier-v1"
+verifier_checks = 71
+
+[verifier]
+timeout_sec = 3600
+
+[agent]
+timeout_sec = 14400
+
+[environment]
+build_timeout_sec = 1800
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+workdir = "/workspace"
