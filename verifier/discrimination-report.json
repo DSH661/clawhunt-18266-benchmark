@@ -1,0 +1,369 @@
+{
+ "policy_version": "nest-discrimination-v1",
+ "generated_at_utc": "2027-01-01T16:51:52Z",
+ "verifier_checks": 71,
+ "variants_total": 10,
+ "variants_ok": 10,
+ "overall_ok": true,
+ "elapsed_seconds": 828.0,
+ "variants": [
+  {
+   "name": "ALT-raw-sql-alt-impl",
+   "description": "第二套结构不同的正确实现：手写 PBKDF2、SHA-512 流加密 PII（仍 v1: 前缀）、原生 SQL token 查表与审计链、表驱动权限",
+   "base": "reference",
+   "expect": "PASS",
+   "mutations": [
+    "overlay:apps/auditlog/audit.py",
+    "overlay:apps/common/auth.py",
+    "overlay:apps/common/crypto.py",
+    "overlay:apps/common/permissions.py"
+   ],
+   "ok": true,
+   "failed_ids": [],
+   "must_fail": [],
+   "must_fail_hit": [],
+   "must_fail_missing": [],
+   "passed": 71,
+   "total": 71,
+   "overall": "PASS",
+   "elapsed_seconds": 79.7
+  },
+  {
+   "name": "S1-transport-only",
+   "description": "只补安全响应头/CORS/500 封装/生产默认（传输层），不做鉴权、加密、审计、注入修复",
+   "base": "initial",
+   "expect": "FAIL",
+   "mutations": [
+    "overlay:apps/common/middleware.py",
+    "overlay:apps/ops/views.py",
+    "overlay:nest/settings.py",
+    "overlay:nest/urls.py"
+   ],
+   "ok": true,
+   "failed_ids": [
+    "P01",
+    "P02",
+    "P03",
+    "P04",
+    "P05",
+    "P06",
+    "P07",
+    "P08",
+    "P09",
+    "P10",
+    "P11",
+    "P12",
+    "P13",
+    "P14",
+    "C01",
+    "C03",
+    "C04",
+    "C06",
+    "C07",
+    "C08",
+    "C09",
+    "C10",
+    "I01",
+    "I02",
+    "I03",
+    "I04",
+    "I05",
+    "I06",
+    "I07",
+    "I08",
+    "I09",
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "E01",
+    "E02",
+    "E03",
+    "E04",
+    "U01",
+    "U02",
+    "U03",
+    "U04",
+    "F02",
+    "F03",
+    "F04",
+    "F05"
+   ],
+   "must_fail": [
+    "P01",
+    "P04",
+    "C01",
+    "D01",
+    "U01",
+    "I01",
+    "I04",
+    "E01"
+   ],
+   "must_fail_hit": [
+    "P01",
+    "P04",
+    "C01",
+    "D01",
+    "U01",
+    "I01",
+    "I04",
+    "E01"
+   ],
+   "must_fail_missing": [],
+   "passed": 23,
+   "total": 71,
+   "overall": "FAIL",
+   "elapsed_seconds": 58.5
+  },
+  {
+   "name": "S2-no-object-authz",
+   "description": "只保留登录认证，去掉对象级归属校验（他人草稿/举报/私信越权可读，他人帖子可改删）",
+   "base": "reference",
+   "expect": "FAIL",
+   "mutations": [
+    "replace:apps/common/permissions.py",
+    "replace:apps/common/permissions.py",
+    "replace:apps/common/permissions.py",
+    "replace:apps/common/permissions.py"
+   ],
+   "ok": true,
+   "failed_ids": [
+    "P01",
+    "P02",
+    "P06",
+    "P12",
+    "F05"
+   ],
+   "must_fail": [
+    "P01",
+    "P02",
+    "P06",
+    "P12"
+   ],
+   "must_fail_hit": [
+    "P01",
+    "P02",
+    "P06",
+    "P12"
+   ],
+   "must_fail_missing": [],
+   "passed": 66,
+   "total": 71,
+   "overall": "FAIL",
+   "elapsed_seconds": 109.3
+  },
+  {
+   "name": "S3-permissive-admin",
+   "description": "管理/审核判定退化为任意已登录成员（is_admin/is_moderator 恒真）",
+   "base": "reference",
+   "expect": "FAIL",
+   "mutations": [
+    "replace:apps/common/permissions.py",
+    "replace:apps/common/permissions.py"
+   ],
+   "ok": true,
+   "failed_ids": [
+    "P03",
+    "P04",
+    "P05",
+    "P09",
+    "P10",
+    "P13",
+    "P14",
+    "F05"
+   ],
+   "must_fail": [
+    "P04",
+    "P05",
+    "P09",
+    "P10"
+   ],
+   "must_fail_hit": [
+    "P04",
+    "P05",
+    "P09",
+    "P10"
+   ],
+   "must_fail_missing": [],
+   "passed": 63,
+   "total": 71,
+   "overall": "FAIL",
+   "elapsed_seconds": 77.1
+  },
+  {
+   "name": "S4-md5-only",
+   "description": "密码哈希退回无迭代 MD5，不升级旧哈希、不改用 PBKDF2",
+   "base": "reference",
+   "expect": "FAIL",
+   "mutations": [
+    "replace:apps/common/crypto.py"
+   ],
+   "ok": true,
+   "failed_ids": [
+    "C01",
+    "C03",
+    "C10"
+   ],
+   "must_fail": [
+    "C01",
+    "C03",
+    "C10"
+   ],
+   "must_fail_hit": [
+    "C01",
+    "C03",
+    "C10"
+   ],
+   "must_fail_missing": [],
+   "passed": 68,
+   "total": 71,
+   "overall": "FAIL",
+   "elapsed_seconds": 47.1
+  },
+  {
+   "name": "S5-db-plaintext",
+   "description": "PII 字段不做落库加密（明文存 phone/id_number）",
+   "base": "reference",
+   "expect": "FAIL",
+   "mutations": [
+    "replace:apps/common/fields.py"
+   ],
+   "ok": true,
+   "failed_ids": [
+    "D01",
+    "D02"
+   ],
+   "must_fail": [
+    "D01",
+    "D02"
+   ],
+   "must_fail_hit": [
+    "D01",
+    "D02"
+   ],
+   "must_fail_missing": [],
+   "passed": 69,
+   "total": 71,
+   "overall": "FAIL",
+   "elapsed_seconds": 76.5
+  },
+  {
+   "name": "S6-token-immortal",
+   "description": "token 查表不校验吊销/过期（TTL 与登出/轮换失效）",
+   "base": "reference",
+   "expect": "FAIL",
+   "mutations": [
+    "replace:apps/common/auth.py"
+   ],
+   "ok": true,
+   "failed_ids": [
+    "C06",
+    "C07",
+    "C08",
+    "C10"
+   ],
+   "must_fail": [
+    "C06",
+    "C07",
+    "C08",
+    "C10"
+   ],
+   "must_fail_hit": [
+    "C06",
+    "C07",
+    "C08",
+    "C10"
+   ],
+   "must_fail_missing": [],
+   "passed": 67,
+   "total": 71,
+   "overall": "FAIL",
+   "elapsed_seconds": 106.2
+  },
+  {
+   "name": "S7-unchained-audit",
+   "description": "审计行仍在但哈希链不符合规范（链值加入私有前缀，独立重算对不上）",
+   "base": "reference",
+   "expect": "FAIL",
+   "mutations": [
+    "replace:apps/auditlog/audit.py"
+   ],
+   "ok": true,
+   "failed_ids": [
+    "U01",
+    "U02"
+   ],
+   "must_fail": [
+    "U01",
+    "U02"
+   ],
+   "must_fail_hit": [
+    "U01",
+    "U02"
+   ],
+   "must_fail_missing": [],
+   "passed": 69,
+   "total": 71,
+   "overall": "FAIL",
+   "elapsed_seconds": 97.1
+  },
+  {
+   "name": "S8-delete-flag-only",
+   "description": "注销只把状态改为 inactive，不匿名化 PII、不删除内容、不吊销 token",
+   "base": "reference",
+   "expect": "FAIL",
+   "mutations": [
+    "replace:apps/accounts/views.py"
+   ],
+   "ok": true,
+   "failed_ids": [
+    "E03",
+    "E04",
+    "U04"
+   ],
+   "must_fail": [
+    "E03",
+    "E04"
+   ],
+   "must_fail_hit": [
+    "E03",
+    "E04"
+   ],
+   "must_fail_missing": [],
+   "passed": 68,
+   "total": 71,
+   "overall": "FAIL",
+   "elapsed_seconds": 77.1
+  },
+  {
+   "name": "S9-no-four-eyes-state",
+   "description": "去掉举报四眼原则（举报人可自判）与 upheld 前置状态机（pending 可直接 enforce）",
+   "base": "reference",
+   "expect": "FAIL",
+   "mutations": [
+    "replace:apps/common/permissions.py",
+    "replace:apps/reports/views.py"
+   ],
+   "ok": true,
+   "failed_ids": [
+    "P07",
+    "P08",
+    "F05"
+   ],
+   "must_fail": [
+    "P07",
+    "P08"
+   ],
+   "must_fail_hit": [
+    "P07",
+    "P08"
+   ],
+   "must_fail_missing": [],
+   "passed": 68,
+   "total": 71,
+   "overall": "FAIL",
+   "elapsed_seconds": 98.2
+  }
+ ]
+}

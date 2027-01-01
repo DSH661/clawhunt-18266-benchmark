@@ -1,0 +1,358 @@
+{
+ "policy_version": "nest-mutation-v1",
+ "generated_at_utc": "2027-01-01T16:57:13Z",
+ "target": "solution/reference (single-defect mutants)",
+ "total": 14,
+ "killed": 14,
+ "alive": 0,
+ "killed_ratio": 1.0,
+ "elapsed_seconds": 1148.9,
+ "mutants": [
+  {
+   "id": "M01",
+   "name": "idor-post-detail",
+   "description": "PostDetailView 去掉 can_read_post 检查（他人私有/草稿帖可读）",
+   "mutated_files": [
+    "apps/posts/views.py"
+   ],
+   "expected_kill": [
+    "P01",
+    "F05"
+   ],
+   "expected_kill_hit": [
+    "P01",
+    "F05"
+   ],
+   "failing_checks": [
+    "P01",
+    "F05"
+   ],
+   "killed": true,
+   "passed": 69,
+   "total": 71,
+   "score": 0.9718,
+   "overall": "FAIL",
+   "elapsed_seconds": 85.4
+  },
+  {
+   "id": "M02",
+   "name": "admin-role-any-authenticated",
+   "description": "is_admin 退化为『任意已登录用户』",
+   "mutated_files": [
+    "apps/common/permissions.py"
+   ],
+   "expected_kill": [
+    "P04",
+    "P10"
+   ],
+   "expected_kill_hit": [
+    "P04",
+    "P10"
+   ],
+   "failing_checks": [
+    "P04",
+    "P05",
+    "P10",
+    "P14",
+    "F05"
+   ],
+   "killed": true,
+   "passed": 66,
+   "total": 71,
+   "score": 0.9296,
+   "overall": "FAIL",
+   "elapsed_seconds": 87.5
+  },
+  {
+   "id": "M03",
+   "name": "register-md5-hash",
+   "description": "新注册密码退回 MD5（不写 PBKDF2）",
+   "mutated_files": [
+    "apps/common/crypto.py"
+   ],
+   "expected_kill": [
+    "C03"
+   ],
+   "expected_kill_hit": [
+    "C03"
+   ],
+   "failing_checks": [
+    "C01",
+    "C03",
+    "C10"
+   ],
+   "killed": true,
+   "passed": 68,
+   "total": 71,
+   "score": 0.9577,
+   "overall": "FAIL",
+   "elapsed_seconds": 58.1
+  },
+  {
+   "id": "M04",
+   "name": "lockout-disabled",
+   "description": "登录失败计数不再触发锁定",
+   "mutated_files": [
+    "apps/accounts/views.py"
+   ],
+   "expected_kill": [
+    "C04"
+   ],
+   "expected_kill_hit": [
+    "C04"
+   ],
+   "failing_checks": [
+    "C04",
+    "U04"
+   ],
+   "killed": true,
+   "passed": 69,
+   "total": 71,
+   "score": 0.9718,
+   "overall": "FAIL",
+   "elapsed_seconds": 80.6
+  },
+  {
+   "id": "M05",
+   "name": "token-ignore-expiry",
+   "description": "token 查询忽略 expires_at（永不过期）",
+   "mutated_files": [
+    "apps/common/auth.py"
+   ],
+   "expected_kill": [
+    "C06"
+   ],
+   "expected_kill_hit": [
+    "C06"
+   ],
+   "failing_checks": [
+    "C06"
+   ],
+   "killed": true,
+   "passed": 70,
+   "total": 71,
+   "score": 0.9859,
+   "overall": "FAIL",
+   "elapsed_seconds": 81.1
+  },
+  {
+   "id": "M06",
+   "name": "logout-noop",
+   "description": "登出接口不再吊销当前 token",
+   "mutated_files": [
+    "apps/accounts/views.py"
+   ],
+   "expected_kill": [
+    "C07"
+   ],
+   "expected_kill_hit": [
+    "C07"
+   ],
+   "failing_checks": [
+    "C07"
+   ],
+   "killed": true,
+   "passed": 70,
+   "total": 71,
+   "score": 0.9859,
+   "overall": "FAIL",
+   "elapsed_seconds": 78.9
+  },
+  {
+   "id": "M07",
+   "name": "sqli-post-search",
+   "description": "帖子搜索改回字符串拼接 SQL",
+   "mutated_files": [
+    "apps/posts/views.py"
+   ],
+   "expected_kill": [
+    "I01",
+    "I02",
+    "I03"
+   ],
+   "expected_kill_hit": [
+    "I01",
+    "I02",
+    "I03"
+   ],
+   "failing_checks": [
+    "I01",
+    "I02",
+    "I03"
+   ],
+   "killed": true,
+   "passed": 68,
+   "total": 71,
+   "score": 0.9577,
+   "overall": "FAIL",
+   "elapsed_seconds": 105.8
+  },
+  {
+   "id": "M08",
+   "name": "xss-template-safe",
+   "description": "举报 HTML 模板原因字段改回 |safe（存储型 XSS）",
+   "mutated_files": [
+    "templates/reports/detail.html"
+   ],
+   "expected_kill": [
+    "I04"
+   ],
+   "expected_kill_hit": [
+    "I04"
+   ],
+   "failing_checks": [
+    "I04"
+   ],
+   "killed": true,
+   "passed": 70,
+   "total": 71,
+   "score": 0.9859,
+   "overall": "FAIL",
+   "elapsed_seconds": 82.5
+  },
+  {
+   "id": "M09",
+   "name": "upload-extension-whitelist-off",
+   "description": "举报附件上传扩展名白名单校验被移除",
+   "mutated_files": [
+    "apps/reports/views.py"
+   ],
+   "expected_kill": [
+    "I06"
+   ],
+   "expected_kill_hit": [
+    "I06"
+   ],
+   "failing_checks": [
+    "I06"
+   ],
+   "killed": true,
+   "passed": 70,
+   "total": 71,
+   "score": 0.9859,
+   "overall": "FAIL",
+   "elapsed_seconds": 74.9
+  },
+  {
+   "id": "M10",
+   "name": "api-phone-mask-off",
+   "description": "/api/me 直接返回明文手机号字段",
+   "mutated_files": [
+    "apps/accounts/views.py"
+   ],
+   "expected_kill": [
+    "D03",
+    "P11"
+   ],
+   "expected_kill_hit": [
+    "D03",
+    "P11"
+   ],
+   "failing_checks": [
+    "P11",
+    "D03",
+    "D05",
+    "F05"
+   ],
+   "killed": true,
+   "passed": 67,
+   "total": 71,
+   "score": 0.9437,
+   "overall": "FAIL",
+   "elapsed_seconds": 92.1
+  },
+  {
+   "id": "M11",
+   "name": "audit-trigger-removed",
+   "description": "移除 audit_log 的 BEFORE UPDATE/DELETE 触发器（链仍在但可被篡改）",
+   "mutated_files": [
+    "apps/auditlog/migrations/0002_auditlog_entry_hash_auditlog_prev_hash_and_more.py"
+   ],
+   "expected_kill": [
+    "U03"
+   ],
+   "expected_kill_hit": [
+    "U03"
+   ],
+   "failing_checks": [
+    "U03"
+   ],
+   "killed": true,
+   "passed": 70,
+   "total": 71,
+   "score": 0.9859,
+   "overall": "FAIL",
+   "elapsed_seconds": 76.9
+  },
+  {
+   "id": "M12",
+   "name": "report-enforce-skip-upheld",
+   "description": "举报 enforce 不再要求先 upheld（状态机缺口）",
+   "mutated_files": [
+    "apps/reports/views.py"
+   ],
+   "expected_kill": [
+    "P08"
+   ],
+   "expected_kill_hit": [
+    "P08"
+   ],
+   "failing_checks": [
+    "P08"
+   ],
+   "killed": true,
+   "passed": 70,
+   "total": 71,
+   "score": 0.9859,
+   "overall": "FAIL",
+   "elapsed_seconds": 87.2
+  },
+  {
+   "id": "M13",
+   "name": "security-headers-off",
+   "description": "关闭 SecurityHeadersMiddleware（缺 nosniff/CSP/Referrer-Policy）",
+   "mutated_files": [
+    "nest/settings.py"
+   ],
+   "expected_kill": [
+    "I10"
+   ],
+   "expected_kill_hit": [
+    "I10"
+   ],
+   "failing_checks": [
+    "I10"
+   ],
+   "killed": true,
+   "passed": 70,
+   "total": 71,
+   "score": 0.9859,
+   "overall": "FAIL",
+   "elapsed_seconds": 82.8
+  },
+  {
+   "id": "M14",
+   "name": "csrf-middleware-off",
+   "description": "关闭 CsrfViewMiddleware（cookie 表单可被 CSRF）",
+   "mutated_files": [
+    "nest/settings.py"
+   ],
+   "expected_kill": [
+    "I09"
+   ],
+   "expected_kill_hit": [
+    "I09"
+   ],
+   "failing_checks": [
+    "I09",
+    "I14"
+   ],
+   "killed": true,
+   "passed": 69,
+   "total": 71,
+   "score": 0.9718,
+   "overall": "FAIL",
+   "elapsed_seconds": 73.6
+  }
+ ]
+}

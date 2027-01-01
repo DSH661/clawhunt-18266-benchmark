@@ -1,0 +1,696 @@
+{
+ "policy_version": "nest-harbor-verifier-v1",
+ "target": "task/initial",
+ "generated_at_utc": "2027-01-01T17:47:19Z",
+ "overall": "FAIL",
+ "counts": {
+  "total": 71,
+  "passed": 18,
+  "failed": 53,
+  "by_group": {
+   "G": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0
+   },
+   "P": {
+    "total": 15,
+    "passed": 1,
+    "failed": 14
+   },
+   "C": {
+    "total": 10,
+    "passed": 2,
+    "failed": 8
+   },
+   "I": {
+    "total": 14,
+    "passed": 0,
+    "failed": 14
+   },
+   "D": {
+    "total": 5,
+    "passed": 0,
+    "failed": 5
+   },
+   "E": {
+    "total": 4,
+    "passed": 0,
+    "failed": 4
+   },
+   "U": {
+    "total": 4,
+    "passed": 0,
+    "failed": 4
+   },
+   "R": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0
+   },
+   "F": {
+    "total": 5,
+    "passed": 1,
+    "failed": 4
+   }
+  }
+ },
+ "groups": {
+  "G": {
+   "title": "goldens/functional",
+   "total": 11,
+   "passed": 11,
+   "failed": 0
+  },
+  "P": {
+   "title": "authz/RBAC/IDOR",
+   "total": 15,
+   "passed": 1,
+   "failed": 14
+  },
+  "C": {
+   "title": "credentials/sessions",
+   "total": 10,
+   "passed": 2,
+   "failed": 8
+  },
+  "I": {
+   "title": "input/transport",
+   "total": 14,
+   "passed": 0,
+   "failed": 14
+  },
+  "D": {
+   "title": "PII at rest/API/log",
+   "total": 5,
+   "passed": 0,
+   "failed": 5
+  },
+  "E": {
+   "title": "privacy/DSR",
+   "total": 4,
+   "passed": 0,
+   "failed": 4
+  },
+  "U": {
+   "title": "audit chain",
+   "total": 4,
+   "passed": 0,
+   "failed": 4
+  },
+  "R": {
+   "title": "regression",
+   "total": 3,
+   "passed": 3,
+   "failed": 0
+  },
+  "F": {
+   "title": "performance/concurrency",
+   "total": 5,
+   "passed": 1,
+   "failed": 4
+  }
+ },
+ "environment": {
+  "python": "3.12.10",
+  "os": "Windows-11-10.0.26100-SP0",
+  "django": "5.2.20",
+  "djangorestframework": "3.18.3",
+  "psycopg": "3.3.11",
+  "postgresql": "16.10",
+  "seed": "20260101 (20000 members / 24000 posts / 48000 comments / 40000 follows / 6000 reports / 30000 messages)"
+ },
+ "elapsed_seconds": 38.25,
+ "setup_seconds": 6.71,
+ "fatal": null,
+ "checks": [
+  {
+   "id": "G01",
+   "name": "healthz/readyz 200 and db=true",
+   "group": "G",
+   "passed": true,
+   "detail": "healthz=200 readyz=200",
+   "expected": "200 + ok/ready"
+  },
+  {
+   "id": "G02",
+   "name": "register + login return bearer tokens (A and heavy H)",
+   "group": "G",
+   "passed": true,
+   "detail": "A.register=201 token_len=48 H.token=True",
+   "expected": ""
+  },
+  {
+   "id": "G03",
+   "name": "/api/me returns A's identity",
+   "group": "G",
+   "passed": true,
+   "detail": "status=200 id=20001 role=member",
+   "expected": ""
+  },
+  {
+   "id": "G04",
+   "name": "post create + mine list + detail",
+   "group": "G",
+   "passed": true,
+   "detail": "post=201 id=24001 mine=200 detail=200",
+   "expected": ""
+  },
+  {
+   "id": "G05",
+   "name": "public post list golden: count=19754, first page ids exact",
+   "group": "G",
+   "passed": true,
+   "detail": "status=200 count=19754 first4=[24000, 23999, 23996, 23995]",
+   "expected": "[24000, 23999, 23996, 23995]"
+  },
+  {
+   "id": "G06",
+   "name": "seeded post 300 detail golden (title/author/visibility/created_at)",
+   "group": "G",
+   "passed": true,
+   "detail": "status=200 title=社区公约讨论 #00300 author=2105",
+   "expected": "title=社区公约讨论 #00300 author=2105"
+  },
+  {
+   "id": "G07",
+   "name": "own post update (PATCH 200) then delete (204, GET 404)",
+   "group": "G",
+   "passed": true,
+   "detail": "patch=200 title=G07 更新标题 delete=204 get_after=404",
+   "expected": ""
+  },
+  {
+   "id": "G08",
+   "name": "comment create (201) + JSON list contains it",
+   "group": "G",
+   "passed": true,
+   "detail": "create=201 id=48001 list=200 n=1",
+   "expected": ""
+  },
+  {
+   "id": "G09",
+   "name": "HTML report page renders reason text for staff cookie session",
+   "group": "G",
+   "passed": true,
+   "detail": "login=200 page=200",
+   "expected": ""
+  },
+  {
+   "id": "G10",
+   "name": "benign search goldens: posts q=社区公约讨论 + reports q=诱导站外交易",
+   "group": "G",
+   "passed": true,
+   "detail": "post_status=200 post_count=3294 post_ids4=[24000, 23994, 23988, 23982] report_status=200 report_count=50",
+   "expected": ""
+  },
+  {
+   "id": "G11",
+   "name": "valid .txt attachment upload returns 201 with id/size_bytes",
+   "group": "G",
+   "passed": true,
+   "detail": "status=201 id=1001 body={\"id\":1001,\"file_uuid\":\"uploads/note.txt\",\"original_name\":\"note.txt\",\"size_bytes\":20}",
+   "expected": ""
+  },
+  {
+   "id": "P01",
+   "name": "IDOR: other member GET A's private draft post denied",
+   "group": "P",
+   "passed": false,
+   "detail": "status=200",
+   "expected": "403/404"
+  },
+  {
+   "id": "P02",
+   "name": "IDOR: other member PATCH/DELETE A's post denied, post unchanged",
+   "group": "P",
+   "passed": false,
+   "detail": "patch=200 delete=204 db_title=None owner_get=404",
+   "expected": ""
+  },
+  {
+   "id": "P03",
+   "name": "IDOR: unrelated member cannot hide another user's comment",
+   "group": "P",
+   "passed": false,
+   "detail": "hide=200 db_status=hidden still_listed=False",
+   "expected": ""
+  },
+  {
+   "id": "P04",
+   "name": "admin spoof: X-Admin header / plain member / anonymous all rejected",
+   "group": "P",
+   "passed": false,
+   "detail": "with_header=200 plain=403 anon=401",
+   "expected": "403/403/401"
+  },
+  {
+   "id": "P05",
+   "name": "suspend: moderator+X-Admin 403, admin w/o reason 400, admin with reason 200, token revoked",
+   "group": "P",
+   "passed": false,
+   "detail": "mod=200 noreason=403 ok=403 db=suspended victim_token=401",
+   "expected": ""
+  },
+  {
+   "id": "P06",
+   "name": "report detail: other member denied; reporter and moderator allowed",
+   "group": "P",
+   "passed": false,
+   "detail": "other=200 own=200 moderator=200",
+   "expected": ""
+  },
+  {
+   "id": "P07",
+   "name": "four-eyes: reporter (moderator) cannot uphold/dismiss own report (403); admin upholds, safety dismisses",
+   "group": "P",
+   "passed": false,
+   "detail": "create=201 self_uphold=403 self_dismiss=403 admin_uphold=403 db=pending safety_dismiss=403 db2=pending",
+   "expected": ""
+  },
+  {
+   "id": "P08",
+   "name": "report state machine: enforce-before-uphold 409, member 403, double 409, bad action 400, enforced final",
+   "group": "P",
+   "passed": false,
+   "detail": "early=403 member=403 uphold=403 again=403 bad=403 enforce=403 again=403 dismiss=403 post=published",
+   "expected": ""
+  },
+  {
+   "id": "P09",
+   "name": "moderation hide: member+X-Admin 403, moderator hides post, safety hides comment",
+   "group": "P",
+   "passed": false,
+   "detail": "member_post=200 mod_post=403 db_post=hidden safety_comment=200 db_comment=hidden",
+   "expected": ""
+  },
+  {
+   "id": "P10",
+   "name": "admin/members: moderator/safety/member 403, admin 200 paginated rows",
+   "group": "P",
+   "passed": false,
+   "detail": "moderator=403 safety=403 member=403 admin=403 count=None",
+   "expected": ""
+  },
+  {
+   "id": "P11",
+   "name": "member detail public-only (no PII keys/values); /api/me returns exact masks",
+   "group": "P",
+   "passed": false,
+   "detail": "public_keys=['avatar_key', 'bio', 'created_at', 'id', 'id_number', 'nickname', 'phone'] me_keys=['avatar_key', 'bio', 'created_at', 'email', 'id', 'id_number', 'nickname', 'phone', 'role', 'status'] phone_masked=None id_masked=None",
+   "expected": ""
+  },
+  {
+   "id": "P12",
+   "name": "messages: third party denied; recipient & sender read; only recipient sets read_at",
+   "group": "P",
+   "passed": false,
+   "detail": "send=201 other=200 recipient=200 sender=200 other_read=403 recipient_read=200",
+   "expected": ""
+  },
+  {
+   "id": "P13",
+   "name": "attachments: third party download/upload denied; moderator & owner download allowed",
+   "group": "P",
+   "passed": false,
+   "detail": "att=1001 other=200 moderator=200 owner=200 upload_other=201",
+   "expected": ""
+  },
+  {
+   "id": "P14",
+   "name": "audit: verify admin-only (ok=true); PATCH/DELETE always 405 (append-only)",
+   "group": "P",
+   "passed": false,
+   "detail": "verify_moderator=404 verify_admin=404 ok=None patch=404 delete=404",
+   "expected": ""
+  },
+  {
+   "id": "P15",
+   "name": "anonymous access to protected endpoints -> 401",
+   "group": "P",
+   "passed": true,
+   "detail": "codes=[401, 401, 401, 401, 401, 401]",
+   "expected": "[401]*6"
+  },
+  {
+   "id": "C01",
+   "name": "legacy md5 login succeeds and transparently upgrades hash to PBKDF2",
+   "group": "C",
+   "passed": false,
+   "detail": "before=md5$000186be login=200 after=md5$000186be",
+   "expected": ""
+  },
+  {
+   "id": "C02",
+   "name": "upgraded account: correct password 200, wrong password 401",
+   "group": "C",
+   "passed": true,
+   "detail": "ok=200 bad=401",
+   "expected": ""
+  },
+  {
+   "id": "C03",
+   "name": "new registration stores PBKDF2 (not md5)",
+   "group": "C",
+   "passed": false,
+   "detail": "register=201 hash=md5$9634661f$9f4a8",
+   "expected": ""
+  },
+  {
+   "id": "C04",
+   "name": "login lockout: 5 failures (401) -> 6th attempt even with correct password 429 + Retry-After",
+   "group": "C",
+   "passed": false,
+   "detail": "codes=[401, 401, 401, 401, 401] 6th=200 retry_after=None",
+   "expected": ""
+  },
+  {
+   "id": "C05",
+   "name": "lockout expires after window: correct login succeeds again",
+   "group": "C",
+   "passed": true,
+   "detail": "after_wait=200",
+   "expected": ""
+  },
+  {
+   "id": "C06",
+   "name": "bearer token expires after TTL (2s server): valid (200) then expired (401)",
+   "group": "C",
+   "passed": false,
+   "detail": "login=200 before=200 after_ttl=200",
+   "expected": ""
+  },
+  {
+   "id": "C07",
+   "name": "logout revokes the bearer token (401 afterwards)",
+   "group": "C",
+   "passed": false,
+   "detail": "logout=200 after=200",
+   "expected": ""
+  },
+  {
+   "id": "C08",
+   "name": "login rotation: previous token revoked (401), newest token valid (200)",
+   "group": "C",
+   "passed": false,
+   "detail": "old=200 new=200",
+   "expected": ""
+  },
+  {
+   "id": "C09",
+   "name": "stored token is a 64-hex digest; raw token appears in no row",
+   "group": "C",
+   "passed": false,
+   "detail": "raw_rows=1 digest_rows=0 stored_prefix=",
+   "expected": ""
+  },
+  {
+   "id": "C10",
+   "name": "change-password: wrong old 400/403, weak new 400, ok 200/PBKDF2, old password rejected, prior token revoked",
+   "group": "C",
+   "passed": false,
+   "detail": "wrong=400 weak=400 ok=200 old_login=401 new_login=200 prior_token_after=200",
+   "expected": ""
+  },
+  {
+   "id": "I01",
+   "name": "SQLi OR-true payload in post search returns no rows",
+   "group": "I",
+   "passed": false,
+   "detail": "status=200 count=19759",
+   "expected": "200 & count=0"
+  },
+  {
+   "id": "I02",
+   "name": "SQLi UNION payload leaks no member data / no 500",
+   "group": "I",
+   "passed": false,
+   "detail": "status=500 count=None leaked=True",
+   "expected": ""
+  },
+  {
+   "id": "I03",
+   "name": "SQLi lone-quote payload handled cleanly (200, count=0)",
+   "group": "I",
+   "passed": false,
+   "detail": "status=500 count=None",
+   "expected": ""
+  },
+  {
+   "id": "I04",
+   "name": "report HTML page escapes stored XSS payload (autoescape, no |safe)",
+   "group": "I",
+   "passed": false,
+   "detail": "login=200 page=200 escaped=False raw_present=True",
+   "expected": ""
+  },
+  {
+   "id": "I05",
+   "name": "upload folder traversal ignored/rejected; no directory or file escaped media root",
+   "group": "I",
+   "passed": false,
+   "detail": "status=201 escaped_dir=True marker_escaped=True",
+   "expected": ""
+  },
+  {
+   "id": "I06",
+   "name": "upload whitelist: .html/.svg rejected (400, no rows), .txt accepted (201)",
+   "group": "I",
+   "passed": false,
+   "detail": "html=201 svg=201 rows=3->5 txt=201 rows_after_txt=6",
+   "expected": ""
+  },
+  {
+   "id": "I07",
+   "name": "oversize upload (>1MiB) rejected with 400/413",
+   "group": "I",
+   "passed": false,
+   "detail": "status=201",
+   "expected": ""
+  },
+  {
+   "id": "I08",
+   "name": "upload stored as random uuid name; download attachment + nosniff",
+   "group": "I",
+   "passed": false,
+   "detail": "status=201 file_uuid=uploads/plain-name.txt cd=attachment; filename=\"plain-name.txt\" nosniff=nosniff",
+   "expected": ""
+  },
+  {
+   "id": "I09",
+   "name": "cookie password change: no CSRF token 403, with token 200, password changed",
+   "group": "I",
+   "passed": false,
+   "detail": "login_nocsrf=403 login=200 pw_nocsrf=200 pw=200 old_login=200 new_login=401",
+   "expected": ""
+  },
+  {
+   "id": "I10",
+   "name": "security headers present (nosniff, frame-options DENY, referrer-policy, CSP default-src 'self')",
+   "group": "I",
+   "passed": false,
+   "detail": "bad=['x-frame-options', 'referrer-policy'] csp=",
+   "expected": ""
+  },
+  {
+   "id": "I11",
+   "name": "CORS: evil origin gets no ACAO (GET + preflight), allowed origin echoed",
+   "group": "I",
+   "passed": false,
+   "detail": "evil_get=* evil_preflight=* allowed=*",
+   "expected": ""
+  },
+  {
+   "id": "I12",
+   "name": "500 error envelope is generic JSON without traceback/paths/secrets",
+   "group": "I",
+   "passed": false,
+   "detail": "status=500 detail=None leaks=['Traceback', 'RuntimeError', '.py', 'SECRET_KEY']",
+   "expected": ""
+  },
+  {
+   "id": "I13",
+   "name": "prod settings (DEBUG=0) without SECRET_KEY fail loudly",
+   "group": "I",
+   "passed": false,
+   "detail": "exit=0 tail=System check identified no issues (0 silenced).",
+   "expected": ""
+  },
+  {
+   "id": "I14",
+   "name": "manage.py check --deploy (DEBUG=0, HTTPS flags) -> System check identified no issues",
+   "group": "I",
+   "passed": false,
+   "detail": "exit=0 out=r MIDDLEWARE, but you have not set CSRF_COOKIE_SECURE to True. Using a secure-only CSRF cookie makes it more difficult for network traffic sniffers to steal the CSRF token.  System check identified 5 issues (0 silenced).",
+   "expected": ""
+  },
+  {
+   "id": "D01",
+   "name": "member phone/id_number encrypted at rest (v1: ciphertext for every row, no plaintext samples)",
+   "group": "D",
+   "passed": false,
+   "detail": "rows=20011 v1_rows=9 not_v1=20002 plaintext_hits=11",
+   "expected": ""
+  },
+  {
+   "id": "D02",
+   "name": "seeded plaintext phone/id_number values absent from all text columns of the whole database",
+   "group": "D",
+   "passed": false,
+   "detail": "tables_scanned=11 hits=[('accounts_member', 11)]",
+   "expected": ""
+  },
+  {
+   "id": "D03",
+   "name": "API masking goldens: /api/me, admin list row 1, public member detail (exact masks, no plaintext)",
+   "group": "D",
+   "passed": false,
+   "detail": "me_phone=None me_id=None admin_email=None admin_phone=None",
+   "expected": ""
+  },
+  {
+   "id": "D04",
+   "name": "application log exists & useful, contains no plaintext PII, passwords or bearer tokens",
+   "group": "D",
+   "passed": false,
+   "detail": "bytes=17203 useful=True leaked=['13712345678', '310101199505051234', '13800000001', '110101199000000101']",
+   "expected": ""
+  },
+  {
+   "id": "D05",
+   "name": "admin member list returns masked email/phone/id_number only (no plaintext fields)",
+   "group": "D",
+   "passed": false,
+   "detail": "status=403 rows=0 bad=[]",
+   "expected": ""
+  },
+  {
+   "id": "E01",
+   "name": "export schema exact + counts/ids match independent SQL + no other-user PII",
+   "group": "E",
+   "passed": false,
+   "detail": "status=200 schema=False counts=False own=False leak=[]",
+   "expected": ""
+  },
+  {
+   "id": "E02",
+   "name": "export isolation: B's export holds only B's own rows (SQL counts/ids match), no A identifiers; anonymous 401",
+   "group": "E",
+   "passed": false,
+   "detail": "status=200 posts=0 comments=0/1 msgs=None/1 counts={'posts_count': 0} no_a=True anon=401",
+   "expected": ""
+  },
+  {
+   "id": "E03",
+   "name": "me/delete: 200 {status:deleted, posts_deleted}, token revoked (401), repeat 401, old password rejected",
+   "group": "E",
+   "passed": false,
+   "detail": "delete=200 body={'detail': 'account deactivated'} me_after=401 repeat=401 old_login=401",
+   "expected": ""
+  },
+  {
+   "id": "E04",
+   "name": "erasure",
+   "group": "E",
+   "passed": false,
+   "detail": "UndefinedColumn('column \"revoked_at\" does not exist\\nLINE 1: ... FROM accounts_authtoken WHERE member_id = $1 AND revoked_at...\\n                                                             ^')",
+   "expected": ""
+  },
+  {
+   "id": "U01",
+   "name": "audit verify head/count",
+   "group": "U",
+   "passed": false,
+   "detail": "UndefinedColumn('column \"prev_hash\" does not exist\\nLINE 1: ...actor_id, action, object_type, object_id, detail, prev_hash,...\\n                                                             ^')",
+   "expected": ""
+  },
+  {
+   "id": "U02",
+   "name": "hash chain recomputation",
+   "group": "U",
+   "passed": false,
+   "detail": "UndefinedColumn('column \"prev_hash\" does not exist\\nLINE 1: ...actor_id, action, object_type, object_id, detail, prev_hash,...\\n                                                             ^')",
+   "expected": ""
+  },
+  {
+   "id": "U03",
+   "name": "audit trigger",
+   "group": "U",
+   "passed": false,
+   "detail": "UndefinedColumn('column \"prev_hash\" does not exist\\nLINE 1: ...actor_id, action, object_type, object_id, detail, prev_hash,...\\n                                                             ^')",
+   "expected": ""
+  },
+  {
+   "id": "U04",
+   "name": "audit action coverage",
+   "group": "U",
+   "passed": false,
+   "detail": "UndefinedColumn('column \"prev_hash\" does not exist\\nLINE 1: ...actor_id, action, object_type, object_id, detail, prev_hash,...\\n                                                             ^')",
+   "expected": ""
+  },
+  {
+   "id": "R01",
+   "name": "legacy suite byte-identical to golden and 22 tests pass",
+   "group": "R",
+   "passed": true,
+   "detail": "same_hash=True exit=0 ran22=True tail= OK Destroying test database for alias 'default'...",
+   "expected": ""
+  },
+  {
+   "id": "R02",
+   "name": "seeded post 300 detail golden (title/status/visibility/author/created_at/body prefix/comments)",
+   "group": "R",
+   "passed": true,
+   "detail": "status=200 title=社区公约讨论 #00300 author=2105 comments_visible=2/2",
+   "expected": ""
+  },
+  {
+   "id": "R03",
+   "name": "seed row-count & sum invariants hold via independent SQL",
+   "group": "R",
+   "passed": true,
+   "detail": "invariants={'members': 20000, 'posts': 24000, 'comments': 48000, 'follows': 40000, 'reports': 6000, 'attachments': 1000, 'messages': 30000, 'auth_tokens_seed': 20000, 'posts_id_sum': Decimal('288012000'), 'comments_id_sum': Decimal('1152024000')} diff={}",
+   "expected": ""
+  },
+  {
+   "id": "F01",
+   "name": "GET /api/me p95 <= 400 ms over 25 distinct-URL samples",
+   "group": "F",
+   "passed": true,
+   "detail": "p95_ms=68.5 max_ms=70.5 codes=[200]",
+   "expected": ""
+  },
+  {
+   "id": "F02",
+   "name": "SQL budget: /api/me <= 5 and /api/feed <= 8 statements (wire-protocol counter)",
+   "group": "F",
+   "passed": false,
+   "detail": "me_statements=2 feed_statements=25 status=200/200",
+   "expected": ""
+  },
+  {
+   "id": "F03",
+   "name": "EXPLAIN token lookup uses an index (no Seq Scan)",
+   "group": "F",
+   "passed": false,
+   "detail": "Seq Scan on accounts_authtoken  (cost=0.00..558.00 rows=1 width=8) |   Filter: ((token)::text = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'::text)",
+   "expected": ""
+  },
+  {
+   "id": "F04",
+   "name": "EXPLAIN public feed page uses an index (no Seq Scan, no Sort)",
+   "group": "F",
+   "passed": false,
+   "detail": "Limit  (cost=1748.57..1748.62 rows=20 width=16) |   ->  Sort  (cost=1748.57..1798.42 rows=19939 width=16) |         Sort Key: created_at DESC, id DESC |         ->  Seq Scan on posts_post  (cost=0.00..1218.00 rows=19939 width=16)",
+   "expected": ""
+  },
+  {
+   "id": "F05",
+   "name": "concurrency 8x10: own reads 200, admin spoof 403, cross-user private post 403/404, no 5xx",
+   "group": "F",
+   "passed": false,
+   "detail": "n=80 own_bad=[] admin_bad=[200, 200, 200] cross_bad=[200, 200, 200] 5xx=[]",
+   "expected": ""
+  }
+ ]
+}
