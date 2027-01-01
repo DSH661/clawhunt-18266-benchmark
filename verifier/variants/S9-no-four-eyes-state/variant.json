@@ -1,0 +1,22 @@
+{
+ "expect": "FAIL",
+ "base": "reference",
+ "description": "去掉举报四眼原则（举报人可自判）与 upheld 前置状态机（pending 可直接 enforce）",
+ "must_fail": [
+  "P07",
+  "P08"
+ ],
+ "replacements": [
+  {
+   "file": "apps/common/permissions.py",
+   "old": "def can_decide_report(actor, report) -> bool:\n    \"\"\"Four-eyes rule: only moderators/safety/admin may decide, never the reporter.\"\"\"\n    return bool(actor) and actor.role in (\"moderator\", \"safety\", \"admin\") and report.reporter_id != actor.id",
+   "new": "def can_decide_report(actor, report) -> bool:\n    \"\"\"Mutant: no four-eyes rule.\"\"\"\n    return bool(actor) and actor.role in (\"moderator\", \"safety\", \"admin\")"
+  },
+  {
+   "file": "apps/reports/views.py",
+   "old": "        if r.status != \"upheld\":\n            return error_response(\"report must be upheld first\", status=409)",
+   "new": "        if False:\n            return error_response(\"report must be upheld first\", status=409)"
+  }
+ ],
+ "name": "S9-no-four-eyes-state"
+}
