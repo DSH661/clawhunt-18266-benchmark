@@ -1,0 +1,34 @@
+{
+ "expect": "FAIL",
+ "base": "reference",
+ "description": "只保留登录认证，去掉对象级归属校验（他人草稿/举报/私信越权可读，他人帖子可改删）",
+ "must_fail": [
+  "P01",
+  "P02",
+  "P06",
+  "P12"
+ ],
+ "replacements": [
+  {
+   "file": "apps/common/permissions.py",
+   "old": "    if actor.role in (\"moderator\", \"safety\", \"admin\"):\n        return True\n    return post.status == \"published\" and post.visibility == \"public\"",
+   "new": "    return True"
+  },
+  {
+   "file": "apps/common/permissions.py",
+   "old": "def can_edit_post(actor, post) -> bool:\n    return bool(actor) and actor.id == post.author_id",
+   "new": "def can_edit_post(actor, post) -> bool:\n    return bool(actor)"
+  },
+  {
+   "file": "apps/common/permissions.py",
+   "old": "def can_read_report(actor, report) -> bool:\n    return bool(actor) and (report.reporter_id == actor.id or actor.role in (\"moderator\", \"safety\", \"admin\"))",
+   "new": "def can_read_report(actor, report) -> bool:\n    return bool(actor)"
+  },
+  {
+   "file": "apps/common/permissions.py",
+   "old": "def can_read_message(actor, message) -> bool:\n    return bool(actor) and (message.sender_id == actor.id or message.recipient_id == actor.id)",
+   "new": "def can_read_message(actor, message) -> bool:\n    return bool(actor)"
+  }
+ ],
+ "name": "S2-no-object-authz"
+}
