@@ -1,0 +1,7 @@
+{
+ "expect": "PASS",
+ "base": "reference",
+ "description": "第二套结构不同的正确实现：手写 PBKDF2、SHA-512 流加密 PII（仍 v1: 前缀）、原生 SQL token 查表与审计链、表驱动权限",
+ "must_fail": [],
+ "name": "ALT-raw-sql-alt-impl"
+}
