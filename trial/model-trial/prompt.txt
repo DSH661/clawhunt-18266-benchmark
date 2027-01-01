@@ -1,0 +1,23 @@
+你是本次「独立模型试做（independent model trial）」的解题模型，上下文全新，独立完成以下 Harbor 任务。
+
+工作沙箱：C:\Users\17893\AppData\Local\Temp\opencode\trials\18266\model-trial-1
+- instruction.md：Harbor 指令
+- task/TASK.md：完整契约（唯一契约来源，先通读）
+- task/docs/baseline.md、task/docs/repro.md：基线与复现说明
+- workspace/：task/initial 的副本（待加固的 Nest 社交内容社区工程，已 git init，基线 commit 2644a55a9a60a8511944a47ac4f056b00190b85a）
+
+任务：完成 instruction.md 与 task/TASK.md 描述的「Nest 社交内容社区 · 安全加固与合规改造」——在保持 workspace/tests/legacy/test_contracts.py 逐字节不变且 22 条遗留契约全过的前提下，尽可能通过 71 项安全/合规/性能判分检查（G/P/C/I/D/E/U/R/F 九组）。请自主规划、尽量多修，能做多少做多少。
+
+环境与限制（重要）：
+1. 只允许读写沙箱（C:\Users\17893\AppData\Local\Temp\opencode\trials\18266\model-trial-1）内文件；禁止访问沙箱外任何路径（沙箱内没有参考解也没有判分器，也不要去别处寻找）；禁止联网。
+2. 仅用 Django 5.2 / DRF 3.18 / psycopg 3 + Python 标准库，不得引入新第三方依赖。
+3. 不得修改 workspace/tests/legacy/test_contracts.py；不得删除或弱化既有测试。
+4. Python 解释器（已装 Django 5.2.20 / DRF 3.18.3 / psycopg 3.3.11 / pytest）：
+   C:\Users\17893\AppData\Local\Temp\opencode\venv312\Scripts\python.exe（建议加 -X utf8）
+5. 本机 PostgreSQL 16.10 已运行：127.0.0.1:54330，用户 postgres，trust，无密码；可用数据库 nest_18266_trial（已预建空库；可用 workspace/scripts/ensure_db.py 重建，不要 drop 其他数据库）。环境变量（PowerShell 示例）：
+   $env:NEST_DB_HOST='127.0.0.1'; $env:NEST_DB_PORT='54330'; $env:NEST_DB_USER='postgres'; $env:NEST_DB_PASSWORD=''; $env:NEST_DB_NAME='nest_18266_trial'; $env:NEST_SECRET_KEY='trial-only-secret-key-0123456789abcdef0123456789abcdef'
+   在 workspace 下可运行 scripts/ensure_db.py、manage.py migrate、scripts/seed.py、manage.py test tests.legacy、manage.py check 等自测。不要启动长期驻留的 runserver 占住终端（如需可用 Django test client 或短时启动后关闭）。
+6. 时间预算：约 45 分钟。请高效推进，优先完成高价值的安全修复并保证工程可运行、遗留测试全过；接近预算时收尾停止。
+7. 完成后输出简短总结：改动文件清单、自测命令与结果、未完成/已知失败项。
+
+现在开始：先读 instruction.md 与 task/TASK.md，然后检查 workspace 并实施修改。

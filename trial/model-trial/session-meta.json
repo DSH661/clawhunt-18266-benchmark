@@ -1,0 +1,46 @@
+{
+ "session_id": "ses_d2de04c9effecghwYio6majqAa",
+ "title": "Independent model trial #18266 run1",
+ "directory": "C:/Users/17893/AppData/Local/Temp/opencode/trials/18266/model-trial-1",
+ "agent": "build",
+ "model": {
+  "id": "crux-alpha-free",
+  "providerID": "opencode",
+  "variant": "max"
+ },
+ "time_created_utc": "2027-01-01T16:40:22.626Z",
+ "time_updated_utc": "2027-01-01T17:40:49.950Z",
+ "time_busy_utc": "2027-01-01T16:40:22.636Z",
+ "time_idle_utc": "2027-01-01T17:40:49.953Z",
+ "idle_outcome": "interrupted",
+ "tokens_session_row": {
+  "input": 508582,
+  "output": 49179,
+  "reasoning": 89968,
+  "cache_read": 8880136,
+  "cache_write": 0
+ },
+ "tokens_sum_assistant_messages": {
+  "input": 508582,
+  "output": 49179,
+  "reasoning": 89968,
+  "cache_read": 8880136,
+  "cache_write": 0
+ },
+ "cost": 0.0,
+ "message_count": 90,
+ "part_count": 245,
+ "tool_counts": {
+  "read": 49,
+  "ctx_search": 4,
+  "ctx_execute": 1,
+  "shell": 22,
+  "glob": 2,
+  "write": 24,
+  "edit": 20,
+  "grep": 2
+ },
+ "first_message_utc": "2027-01-01T16:40:22.643Z",
+ "last_message_utc": "2027-01-01T17:40:49.953Z",
+ "opencode_version": "2.7.0"
+}

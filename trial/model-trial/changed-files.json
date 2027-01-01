@@ -1,0 +1,37 @@
+{
+ "base_commit": "2644a55a9a60a8511944a47ac4f056b00190b85a",
+ "name_status": [
+  "M\tworkspace/apps/accounts/models.py",
+  "M\tworkspace/apps/accounts/views.py",
+  "M\tworkspace/apps/auditlog/models.py",
+  "M\tworkspace/apps/auditlog/views.py",
+  "M\tworkspace/apps/common/auth.py",
+  "M\tworkspace/apps/common/crypto.py",
+  "M\tworkspace/apps/common/errors.py",
+  "M\tworkspace/apps/common/fmt.py",
+  "M\tworkspace/apps/common/middleware.py",
+  "M\tworkspace/apps/common/permissions.py",
+  "M\tworkspace/apps/messages/views.py",
+  "M\tworkspace/apps/posts/views.py",
+  "M\tworkspace/apps/reports/views.py",
+  "M\tworkspace/nest/settings.py",
+  "M\tworkspace/nest/urls.py",
+  "M\tworkspace/scripts/seed.py",
+  "M\tworkspace/templates/members/detail.html",
+  "M\tworkspace/templates/reports/detail.html"
+ ],
+ "untracked": [
+  "workspace/_chain_check.py",
+  "workspace/_dbdebug.py",
+  "workspace/_smoke.py",
+  "workspace/_smoke2.py",
+  "workspace/apps/accounts/migrations/0002_security.py",
+  "workspace/apps/auditlog/chain.py",
+  "workspace/apps/auditlog/migrations/0002_chain.py",
+  "workspace/apps/common/fields.py",
+  "workspace/apps/common/uploads.py",
+  "workspace/apps/posts/migrations/0002_indexes.py"
+ ],
+ "changed_count": 18,
+ "untracked_count": 10
+}
