@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>{{ member.nickname }} 的主页</title></head>
+<body>
+<h1>{{ member.nickname }}</h1>
+<p class="bio">{{ member.bio|safe }}</p>
+<h2>公开帖子</h2>
+<ul>
+{% for p in posts %}
+  <li>{{ p.title }}</li>
+{% endfor %}
+</ul>
+</body>
+</html>
