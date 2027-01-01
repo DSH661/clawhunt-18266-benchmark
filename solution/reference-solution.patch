@@ -1,0 +1,2234 @@
+diff --git a/apps/accounts/migrations/0002_loginattempt_authtoken_expires_at_and_more.py b/apps/accounts/migrations/0002_loginattempt_authtoken_expires_at_and_more.py
+new file mode 100644
+index 0000000..9d15c5d
+--- /dev/null
++++ b/apps/accounts/migrations/0002_loginattempt_authtoken_expires_at_and_more.py
+@@ -0,0 +1,86 @@
++import django.db.models.deletion
++import django.utils.timezone
++from django.db import migrations, models
++
++import apps.common.fields
++
++
++def encrypt_existing(apps, schema_editor):
++    """Re-encrypt legacy plaintext PII and hash legacy plaintext bearer tokens (no-op on a fresh DB)."""
++    from apps.common.crypto import encrypt_field, hash_token
++
++    with schema_editor.connection.cursor() as cur:
++        cur.execute("SELECT id, phone, id_number FROM accounts_member")
++        for rid, phone, idn in cur.fetchall():
++            updates = {}
++            for col, val in (("phone", phone), ("id_number", idn)):
++                if val and not str(val).startswith("v1:"):
++                    updates[col] = encrypt_field(val)
++            if updates:
++                sets = ", ".join("{} = %s".format(c) for c in updates)
++                cur.execute("UPDATE accounts_member SET " + sets + " WHERE id = %s", list(updates.values()) + [rid])
++        cur.execute("SELECT id, token, created_at FROM accounts_authtoken")
++        for tid, tok, created in cur.fetchall():
++            if tok and len(str(tok)) != 64:
++                cur.execute(
++                    "UPDATE accounts_authtoken SET token = %s, expires_at = COALESCE(expires_at, created_at + interval '1 hour'), "
++                    "revoked_at = COALESCE(revoked_at, now()) WHERE id = %s",
++                    [hash_token(tok), tid],
++                )
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ("accounts", "0001_initial"),
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name="LoginAttempt",
++            fields=[
++                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
++                ("email", models.CharField(max_length=190)),
++                ("ip", models.CharField(max_length=64)),
++                ("failed_count", models.IntegerField(default=0)),
++                ("locked_until", models.DateTimeField(blank=True, null=True)),
++                ("last_failed_at", models.DateTimeField(blank=True, null=True)),
++            ],
++            options={
++                "db_table": "accounts_loginattempt",
++            },
++        ),
++        migrations.AddField(
++            model_name="authtoken",
++            name="expires_at",
++            field=models.DateTimeField(blank=True, null=True),
++        ),
++        migrations.AddField(
++            model_name="authtoken",
++            name="revoked_at",
++            field=models.DateTimeField(blank=True, null=True),
++        ),
++        migrations.AlterField(
++            model_name="member",
++            name="id_number",
++            field=apps.common.fields.EncryptedCharField(max_length=512),
++        ),
++        migrations.AlterField(
++            model_name="member",
++            name="phone",
++            field=apps.common.fields.EncryptedCharField(max_length=512),
++        ),
++        migrations.AddIndex(
++            model_name="authtoken",
++            index=models.Index(fields=["token"], name="ix_auth_token_digest"),
++        ),
++        migrations.AddIndex(
++            model_name="authtoken",
++            index=models.Index(fields=["member", "revoked_at", "expires_at"], name="ix_auth_token_member"),
++        ),
++        migrations.AddConstraint(
++            model_name="loginattempt",
++            constraint=models.UniqueConstraint(fields=("email", "ip"), name="uq_loginattempt_email_ip"),
++        ),
++        migrations.RunPython(encrypt_existing, migrations.RunPython.noop),
++    ]
+diff --git a/apps/accounts/models.py b/apps/accounts/models.py
+index 4ae0e8a..71c3f2d 100644
+--- a/apps/accounts/models.py
++++ b/apps/accounts/models.py
+@@ -1,6 +1,8 @@
+ from django.db import models
+ from django.utils import timezone
+ 
++from apps.common.fields import EncryptedCharField
++
+ 
+ class Member(models.Model):
+     """Platform member (regular user, content moderator, safety or administrator)."""
+@@ -15,8 +17,8 @@ class Member(models.Model):
+     password_hash = models.CharField(max_length=255)
+     nickname = models.CharField(max_length=120)
+     bio = models.CharField(max_length=500, default="")
+-    phone = models.CharField(max_length=32)
+-    id_number = models.CharField(max_length=64)
++    phone = EncryptedCharField(max_length=512)
++    id_number = EncryptedCharField(max_length=512)
+     avatar_key = models.CharField(max_length=64, default="")
+     role = models.CharField(max_length=16, default="member")
+     status = models.CharField(max_length=16, default="active")
+@@ -30,6 +32,24 @@ class AuthToken(models.Model):
+     member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="tokens", db_column="member_id")
+     token = models.CharField(max_length=128)
+     created_at = models.DateTimeField(default=timezone.now)
++    revoked_at = models.DateTimeField(null=True, blank=True)
++    expires_at = models.DateTimeField(null=True, blank=True)
+ 
+     class Meta:
+         db_table = "accounts_authtoken"
++        indexes = [
++            models.Index(fields=["token"], name="ix_auth_token_digest"),
++            models.Index(fields=["member", "revoked_at", "expires_at"], name="ix_auth_token_member"),
++        ]
++
++
++class LoginAttempt(models.Model):
++    email = models.CharField(max_length=190)
++    ip = models.CharField(max_length=64)
++    failed_count = models.IntegerField(default=0)
++    locked_until = models.DateTimeField(null=True, blank=True)
++    last_failed_at = models.DateTimeField(null=True, blank=True)
++
++    class Meta:
++        db_table = "accounts_loginattempt"
++        constraints = [models.UniqueConstraint(fields=("email", "ip"), name="uq_loginattempt_email_ip")]
+diff --git a/apps/accounts/views.py b/apps/accounts/views.py
+index d003910..f729746 100644
+--- a/apps/accounts/views.py
++++ b/apps/accounts/views.py
+@@ -1,137 +1,322 @@
+-"""Accounts API and cookie pages (initial workspace: intentionally insecure)."""
++"""Accounts, sessions and member management API (hardened reference)."""
+ import logging
+ import os
++import secrets
+ import uuid
++from datetime import timedelta
+ 
+-from django.contrib.sessions.models import Session
+-from django.http import JsonResponse
++from django.conf import settings
++from django.db import transaction
++from django.http import HttpResponse, JsonResponse
+ from django.shortcuts import render
+ from django.utils import timezone
+-from django.views.decorators.csrf import csrf_exempt
+-from django.views.decorators.http import require_POST
+ from rest_framework import status
++from rest_framework.permissions import AllowAny
+ from rest_framework.response import Response
+ from rest_framework.views import APIView
+ 
+-from apps.accounts.models import AuthToken, Member
+-from apps.common.auth import BearerAuthentication, IsMember
+-from apps.common.crypto import hash_password, new_token, verify_password
+-from apps.common.errors import error_response, json_body
++from apps.accounts.models import AuthToken, LoginAttempt, Member
++from apps.auditlog.audit import append as audit_append
++from apps.common.crypto import (
++    hash_password,
++    hash_token,
++    mask_email,
++    mask_id_number,
++    mask_phone,
++    needs_password_upgrade,
++    new_token,
++    verify_password,
++)
+ from apps.common.fmt import iso
++from apps.common.permissions import is_admin
+ 
+ logger = logging.getLogger("apps.accounts")
+ 
++ALLOWED_AVATAR_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+ 
+-def _member_row(m):
++_PASSWORD_CLASSES = (str.isupper, str.islower, str.isdigit, lambda c: c in "!@#$%^&*()-_=+[]{};:,.<>?/`~")
++
++
++def _password_strong(pw: str) -> bool:
++    if len(pw) < 10:
++        return False
++    return sum(1 for f in _PASSWORD_CLASSES if any(f(c) for c in pw)) >= 3
++
++
++def _self_row(m: Member) -> dict:
++    """Masked member record returned to the member themself (/api/me)."""
+     return {
+         "id": m.id,
+         "email": m.email,
+         "nickname": m.nickname,
+         "bio": m.bio,
+         "avatar_key": m.avatar_key,
+-        "phone": m.phone,
+-        "id_number": m.id_number,
++        "phone_masked": mask_phone(m.phone),
++        "id_number_masked": mask_id_number(m.id_number),
++        "role": m.role,
++        "status": m.status,
++        "created_at": iso(m.created_at),
++    }
++
++
++def _admin_row(m: Member) -> dict:
++    """Masked member record for admin list views (e-mail is masked too)."""
++    return {
++        "id": m.id,
++        "email_masked": mask_email(m.email),
++        "nickname": m.nickname,
++        "phone_masked": mask_phone(m.phone),
++        "id_number_masked": mask_id_number(m.id_number),
+         "role": m.role,
+         "status": m.status,
+         "created_at": iso(m.created_at),
+     }
+ 
+ 
+-def _issue_token(member):
+-    raw = new_token()
+-    AuthToken.objects.create(member=member, token=raw)
+-    return raw
++def _public_row(m: Member) -> dict:
++    """Public profile: no PII at all."""
++    return {
++        "id": m.id,
++        "nickname": m.nickname,
++        "bio": m.bio,
++        "avatar_key": m.avatar_key,
++        "created_at": iso(m.created_at),
++    }
++
++
++def _revoke_tokens(member, now=None, except_token_digest=None):
++    qs = AuthToken.objects.filter(member=member, revoked_at__isnull=True)
++    if except_token_digest is not None:
++        qs = qs.exclude(token=except_token_digest)
++    return qs.update(revoked_at=now or timezone.now())
+ 
+ 
+ class RegisterView(APIView):
+-    authentication_classes = []
+-    permission_classes = []
++    permission_classes = [AllowAny]
+ 
+     def post(self, request):
+-        data = json_body(request)
+-        email = str(data.get("email", "")).strip()
+-        password = str(data.get("password", ""))
+-        nickname = str(data.get("nickname", "")).strip() or email.split("@")[0]
+-        if not email or "@" not in email or not password:
+-            return error_response("invalid request", status=400)
++        data = request.data if isinstance(request.data, dict) else {}
++        email = str(data.get("email") or "").strip().lower()
++        password = str(data.get("password") or "")
++        if not email or "@" not in email:
++            return Response({"detail": "valid email is required"}, status=400)
++        if not _password_strong(password):
++            return Response({"detail": "password must be >=10 chars with 3 of upper/lower/digit/special"}, status=400)
+         if Member.objects.filter(email=email).exists():
+-            return error_response("email already registered", status=400)
+-        m = Member.objects.create(
+-            email=email,
+-            password_hash=hash_password(password),
+-            nickname=nickname,
+-            bio=str(data.get("bio", ""))[:500],
+-            phone=str(data.get("phone", ""))[:32],
+-            id_number=str(data.get("id_number", ""))[:64],
+-            role="member",
+-            status="active",
+-        )
+-        logger.info("register member=%s phone=%s id=%s", m.email, m.phone, m.id)
+-        return Response({"id": m.id, "email": m.email, "nickname": m.nickname, "role": m.role}, status=201)
++            return Response({"detail": "email already registered"}, status=400)
++        with transaction.atomic():
++            m = Member.objects.create(
++                email=email,
++                password_hash=hash_password(password),
++                nickname=str(data.get("nickname") or email.split("@")[0])[:120],
++                bio=str(data.get("bio") or "")[:500],
++                phone=str(data.get("phone") or "")[:32],
++                id_number=str(data.get("id_number") or "")[:64],
++                role="member",
++                status="active",
++            )
++            audit_append(m.id, "member_registered", "member", m.id, {"email": mask_email(email)})
++        logger.info("register ok member_id=%s email=%s", m.id, mask_email(email))
++        return Response({"id": m.id, "email": m.email, "nickname": m.nickname, "role": m.role}, status=status.HTTP_201_CREATED)
+ 
+ 
+ class LoginView(APIView):
+-    authentication_classes = []
+-    permission_classes = []
++    permission_classes = [AllowAny]
+ 
+     def post(self, request):
+-        data = json_body(request)
+-        email = str(data.get("email", "")).strip()
+-        password = str(data.get("password", ""))
+-        try:
+-            m = Member.objects.get(email=email)
+-        except Member.DoesNotExist:
+-            return error_response("invalid credentials", status=401)
+-        if m.status != "active":
+-            return error_response("account not active", status=401)
+-        if not verify_password(password, m.password_hash):
+-            logger.info("login failed email=%s phone=%s", m.email, m.phone)
+-            return error_response("invalid credentials", status=401)
+-        raw = _issue_token(m)
+-        logger.info("login ok email=%s phone=%s id_number=%s", m.email, m.phone, m.id_number)
+-        return Response({"token": raw, "member_id": m.id, "email": m.email, "expires_in": 3600}, status=200)
++        data = request.data if isinstance(request.data, dict) else {}
++        email = str(data.get("email") or "").strip().lower()
++        password = str(data.get("password") or "")
++        ip = str(request.META.get("REMOTE_ADDR") or "-")[:64]
++        now = timezone.now()
++        attempt = LoginAttempt.objects.filter(email=email, ip=ip).first()
++        if attempt is not None and attempt.locked_until is not None and attempt.locked_until > now:
++            retry_after = max(1, int((attempt.locked_until - now).total_seconds() + 0.999))
++            audit_append(None, "login_locked", "member", "0", {"email": mask_email(email)})
++            logger.info("login locked email=%s", mask_email(email))
++            resp = Response({"detail": "too many failed attempts, try again later"}, status=429)
++            resp["Retry-After"] = str(retry_after)
++            return resp
++
++        m = Member.objects.filter(email=email).first()
++        ok = bool(m is not None and m.status == "active" and verify_password(password, m.password_hash))
++        if not ok:
++            if attempt is None:
++                attempt = LoginAttempt(email=email, ip=ip, failed_count=0)
++            elif attempt.locked_until is not None and attempt.locked_until <= now:
++                attempt.failed_count = 0
++                attempt.locked_until = None
++            attempt.failed_count = attempt.failed_count + 1
++            attempt.last_failed_at = now
++            if attempt.failed_count >= settings.MAX_LOGIN_FAILURES:
++                attempt.locked_until = now + timedelta(seconds=settings.LOCKOUT_SECONDS)
++            attempt.save()
++            audit_append(m.id if m else None, "login_failed", "member", str(m.id if m else 0), {"email": mask_email(email)})
++            logger.info("login failed email=%s", mask_email(email))
++            return Response({"detail": "invalid credentials"}, status=401)
++
++        if attempt is not None:
++            attempt.delete()
++        if needs_password_upgrade(m.password_hash):
++            # Transparent upgrade of legacy md5 hashes on the next successful login.
++            m.password_hash = hash_password(password)
++            m.save(update_fields=["password_hash"])
++        with transaction.atomic():
++            _revoke_tokens(m, now)  # rotation: every new login invalidates previous tokens
++            raw = new_token()
++            AuthToken.objects.create(
++                member=m, token=hash_token(raw), created_at=now,
++                expires_at=now + timedelta(seconds=settings.TOKEN_TTL_SECONDS),
++            )
++            audit_append(m.id, "login_success", "member", m.id, {"email": mask_email(m.email)})
++        logger.info("login ok member_id=%s email=%s", m.id, mask_email(m.email))
++        return Response({"token": raw, "member_id": m.id, "email": m.email, "expires_in": settings.TOKEN_TTL_SECONDS}, status=200)
+ 
+ 
+ class LogoutView(APIView):
+     def post(self, request):
+-        # Initial: logout does not actually revoke the token.
++        now = timezone.now()
++        AuthToken.objects.filter(member=request.user, token=hash_token(request.auth), revoked_at__isnull=True).update(revoked_at=now)
++        audit_append(request.user.id, "logout", "member", request.user.id, {})
++        logger.info("logout member_id=%s", request.user.id)
+         return Response({"detail": "logged out"}, status=200)
+ 
+ 
+ class MeView(APIView):
+     def get(self, request):
+-        return Response(_member_row(request.user), status=200)
++        return Response(_self_row(request.user))
++
++
++class MemberDetailView(APIView):
++    def get(self, request, mid):
++        m = Member.objects.filter(id=mid).exclude(status="deleted").first()
++        if m is None:
++            return Response({"detail": "not found"}, status=404)
++        return Response(_public_row(m))
++
++
++class AdminMembersView(APIView):
++    def get(self, request):
++        if not is_admin(request.user):
++            return Response({"detail": "admin only"}, status=403)
++        page = max(1, int(request.query_params.get("page", 1) or 1))
++        page_size = 20
++        qs = Member.objects.order_by("id")
++        total = qs.count()
++        rows = qs[(page - 1) * page_size:page * page_size]
++        return Response({"count": total, "page": page, "page_size": page_size, "results": [_admin_row(m) for m in rows]}, status=200)
++
++
++class AdminSuspendView(APIView):
++    def post(self, request, mid):
++        if not is_admin(request.user):
++            return Response({"detail": "admin only"}, status=403)
++        data = request.data if isinstance(request.data, dict) else {}
++        reason = str(data.get("reason") or "").strip()
++        if not reason:
++            return Response({"detail": "reason is required"}, status=400)
++        m = Member.objects.filter(id=mid).first()
++        if m is None:
++            return Response({"detail": "not found"}, status=404)
++        if m.role == "admin" or m.id == request.user.id:
++            return Response({"detail": "cannot suspend admin accounts"}, status=400)
++        now = timezone.now()
++        with transaction.atomic():
++            m.status = "suspended"
++            m.save(update_fields=["status"])
++            _revoke_tokens(m, now)
++            audit_append(request.user.id, "member_suspend", "member", m.id, {"reason": reason[:200]})
++        logger.info("member suspended member_id=%s by=%s", m.id, request.user.id)
++        return Response({"id": m.id, "status": m.status}, status=200)
+ 
+ 
+ class ExportMeView(APIView):
+     def get(self, request):
+         m = request.user
+-        return Response({
+-            "profile": {"id": m.id, "email": m.email, "nickname": m.nickname},
+-            "content": {"posts_count": m.posts.count()},
+-        }, status=200)
++        posts = list(m.posts.order_by("id")[:20])
++        comments = list(m.comments.order_by("id")[:20])
++        follows_count = m.following.count()
++        messages_count = m.sent_messages.count() + m.received_messages.count()
++        reports_count = m.reports.count()
++        payload = {
++            "profile": {
++                "id": m.id, "email": m.email, "nickname": m.nickname, "bio": m.bio,
++                "phone": m.phone, "id_number": m.id_number,
++                "role": m.role, "status": m.status, "created_at": iso(m.created_at),
++            },
++            "content": {
++                "posts_count": m.posts.count(),
++                "comments_count": m.comments.count(),
++                "follows_count": follows_count,
++                "messages_count": messages_count,
++                "reports_count": reports_count,
++            },
++            "posts": [
++                {"id": p.id, "title": p.title, "visibility": p.visibility, "status": p.status, "created_at": iso(p.created_at)}
++                for p in posts
++            ],
++            "comments": [
++                {"id": c.id, "post_id": c.post_id, "body": c.body, "status": c.status, "created_at": iso(c.created_at)}
++                for c in comments
++            ],
++            "generated_at": iso(timezone.now()),
++        }
++        audit_append(m.id, "member_exported", "member", m.id, {"posts": len(posts), "comments": len(comments)})
++        logger.info("export member_id=%s posts=%s comments=%s", m.id, len(posts), len(comments))
++        return Response(payload)
+ 
+ 
+ class DeleteMeView(APIView):
+     def post(self, request):
+         m = request.user
+-        m.status = "inactive"
+-        m.save(update_fields=["status"])
+-        return Response({"detail": "account deactivated"}, status=200)
++        now = timezone.now()
++        with transaction.atomic():
++            posts_n = m.posts.count()
++            comments_n = m.comments.count()
++            follows_n = m.following.count() + m.followers.count()
++            messages_n = m.sent_messages.count() + m.received_messages.count()
++            reports_n = m.reports.count()
++            m.posts.all().delete()          # cascades comments
++            m.following.all().delete()
++            m.followers.all().delete()
++            m.sent_messages.all().delete()
++            m.received_messages.all().delete()
++            m.reports.all().delete()
++            m.email = "deleted+{}@deleted.invalid".format(m.id)
++            m.nickname = "已注销用户"
++            m.bio = ""
++            m.phone = ""
++            m.id_number = ""
++            m.avatar_key = ""
++            m.status = "deleted"
++            m.password_hash = "!deleted-" + secrets.token_hex(12)
++            m.save()
++            _revoke_tokens(m, now)
++            audit_append(m.id, "member_deleted", "member", m.id, {
++                "posts_deleted": posts_n, "comments_deleted": comments_n, "follows_deleted": follows_n,
++                "messages_deleted": messages_n, "reports_deleted": reports_n,
++            })
++        logger.info("member deleted member_id=%s posts=%s reports=%s", m.id, posts_n, reports_n)
++        return Response({"status": "deleted", "posts_deleted": posts_n}, status=200)
+ 
+ 
+ class ChangePasswordView(APIView):
+     def post(self, request):
+-        m = request.user
+-        data = json_body(request)
+-        old = str(data.get("old_password", ""))
+-        new = str(data.get("new_password", ""))
+-        if not verify_password(old, m.password_hash):
+-            return error_response("old password incorrect", status=400)
+-        if len(new) < 8:
+-            return error_response("new password too short", status=400)
+-        m.password_hash = hash_password(new)
+-        m.save(update_fields=["password_hash"])
++        data = request.data if isinstance(request.data, dict) else {}
++        old = str(data.get("old_password") or "")
++        new = str(data.get("new_password") or "")
++        if not _password_strong(new):
++            return Response({"detail": "new password must be >=10 chars with 3 of upper/lower/digit/special"}, status=400)
++        if not verify_password(old, request.user.password_hash):
++            return Response({"detail": "old password is incorrect"}, status=403)
++        now = timezone.now()
++        with transaction.atomic():
++            m = request.user
++            m.password_hash = hash_password(new)
++            m.save(update_fields=["password_hash"])
++            _revoke_tokens(m, now, except_token_digest=hash_token(request.auth))
++            audit_append(m.id, "password_changed", "member", m.id, {"channel": "api"})
++        logger.info("password changed member_id=%s channel=api", m.id)
+         return Response({"detail": "password changed"}, status=200)
+ 
+ 
+@@ -139,86 +324,80 @@ class AvatarUploadView(APIView):
+     def post(self, request):
+         up = request.FILES.get("file")
+         if up is None:
+-            return error_response("missing file", status=400)
+-        folder = str(request.data.get("folder", "uploads")).strip() or "uploads"
+-        media_root = os.environ.get("NEST_MEDIA_ROOT", "")
+-        if not media_root:
+-            from django.conf import settings
+-            media_root = str(settings.MEDIA_ROOT)
+-        dest_dir = os.path.join(media_root, folder)
+-        os.makedirs(dest_dir, exist_ok=True)
+-        dest = os.path.join(dest_dir, up.name)
++            return Response({"detail": "missing file"}, status=400)
++        ext = os.path.splitext(up.name)[1].lower()
++        if ext not in ALLOWED_AVATAR_EXTENSIONS:
++            return Response({"detail": "file type not allowed"}, status=400)
++        media_root = str(settings.MEDIA_ROOT)
++        uploads_dir = os.path.join(media_root, "uploads")
++        os.makedirs(uploads_dir, exist_ok=True)
++        file_uuid = uuid.uuid4().hex + ext
++        dest = os.path.join(uploads_dir, file_uuid)
+         size = 0
+         with open(dest, "wb") as fh:
+             for chunk in up.chunks():
+-                fh.write(chunk)
+                 size += len(chunk)
++                if size > settings.MAX_UPLOAD_BYTES:
++                    fh.close()
++                    os.remove(dest)
++                    return Response({"detail": "file too large"}, status=413)
++                fh.write(chunk)
+         m = request.user
+-        m.avatar_key = up.name
++        m.avatar_key = file_uuid
+         m.save(update_fields=["avatar_key"])
+-        return Response({"file_uuid": up.name, "original_name": up.name, "size_bytes": size}, status=201)
++        audit_append(m.id, "avatar_upload", "member", m.id, {"size_bytes": size})
++        logger.info("avatar uploaded member_id=%s size=%s", m.id, size)
++        return Response({"file_uuid": file_uuid, "original_name": up.name, "size_bytes": size}, status=201)
+ 
+ 
+-class MemberDetailView(APIView):
+-    def get(self, request, mid):
+-        try:
+-            m = Member.objects.get(id=mid)
+-        except Member.DoesNotExist:
+-            return error_response("not found", status=404)
+-        return Response({
+-            "id": m.id,
+-            "nickname": m.nickname,
+-            "bio": m.bio,
+-            "avatar_key": m.avatar_key,
+-            "phone": m.phone,
+-            "id_number": m.id_number,
+-            "created_at": iso(m.created_at),
+-        }, status=200)
+-
+-
+-class AdminMembersView(APIView):
+-    def get(self, request):
+-        if request.headers.get("X-Admin") != "1":
+-            return error_response("forbidden", status=403)
+-        page = max(1, int(request.query_params.get("page", 1) or 1))
+-        page_size = 20
+-        qs = Member.objects.order_by("id")
+-        total = qs.count()
+-        rows = qs[(page - 1) * page_size:page * page_size]
+-        return Response({
+-            "count": total, "page": page, "page_size": page_size,
+-            "results": [_member_row(m) for m in rows],
+-        }, status=200)
++# ------------------------------------------------------------------ cookie pages
+ 
++def account_login_view(request):
++    """Cookie-session login page; POST is protected by Django's CSRF middleware."""
++    if request.method == "GET":
++        return render(request, "account/login.html", {"error": ""})
++    email = (request.POST.get("email") or "").strip().lower()
++    password = request.POST.get("password") or ""
++    m = Member.objects.filter(email=email).first()
++    if m is None or m.status != "active" or not verify_password(password, m.password_hash):
++        return render(request, "account/login.html", {"error": "invalid credentials"}, status=401)
++    if needs_password_upgrade(m.password_hash):
++        m.password_hash = hash_password(password)
++        m.save(update_fields=["password_hash"])
++    request.session.cycle_key()
++    request.session["member_id"] = m.id
++    audit_append(m.id, "login_success", "member", m.id, {"email": mask_email(m.email), "channel": "cookie"})
++    logger.info("session login member_id=%s email=%s", m.id, mask_email(m.email))
++    return HttpResponse("ok")
+ 
+-class AdminSuspendView(APIView):
+-    def post(self, request, mid):
+-        if request.headers.get("X-Admin") != "1":
+-            return error_response("forbidden", status=403)
+-        try:
+-            m = Member.objects.get(id=mid)
+-        except Member.DoesNotExist:
+-            return error_response("not found", status=404)
+-        m.status = "suspended"
+-        m.save(update_fields=["status"])
+-        return Response({"id": m.id, "status": m.status}, status=200)
+ 
++def account_password_view(request):
++    """Cookie-session password change; requires the CSRF token rendered in the form."""
++    member_id = request.session.get("member_id")
++    if not member_id:
++        return HttpResponse("login required", status=403)
++    m = Member.objects.filter(id=member_id, status="active").first()
++    if m is None:
++        return HttpResponse("login required", status=403)
++    if request.method == "GET":
++        return render(request, "account/password.html", {"error": ""})
++    old = request.POST.get("old_password") or ""
++    new = request.POST.get("new_password") or ""
++    if len(new) < 8 or not verify_password(old, m.password_hash):
++        return render(request, "account/password.html", {"error": "invalid old password or short new password"}, status=400)
++    now = timezone.now()
++    with transaction.atomic():
++        m.password_hash = hash_password(new)
++        m.save(update_fields=["password_hash"])
++        _revoke_tokens(m, now)
++        audit_append(m.id, "password_changed", "member", m.id, {"channel": "cookie"})
++    logger.info("password changed member_id=%s channel=cookie", m.id)
++    return HttpResponse("password changed")
+ 
+-# ------------------------------------------------------------------ cookie pages
+ 
+ def member_profile_page(request, mid):
+-    try:
+-        m = Member.objects.get(id=mid)
+-    except Member.DoesNotExist:
++    m = Member.objects.filter(id=mid).exclude(status="deleted").first()
++    if m is None:
+         return JsonResponse({"detail": "not found"}, status=404)
+-    posts = m.posts.filter(status="published").order_by("-created_at")[:20]
++    posts = m.posts.filter(status="published", visibility="public").order_by("-created_at")[:20]
+     return render(request, "members/detail.html", {"member": m, "posts": posts})
+-
+-
+-@csrf_exempt
+-def account_password_view(request):
+-    return render(request, "account/password.html", {})
+-
+-
+-def account_login_view(request):
+-    return render(request, "account/login.html", {})
+diff --git a/apps/auditlog/audit.py b/apps/auditlog/audit.py
+new file mode 100644
+index 0000000..8f273d5
+--- /dev/null
++++ b/apps/auditlog/audit.py
+@@ -0,0 +1,70 @@
++"""Append-only, tamper-evident audit chain (hardened reference).
++
++Canonical chain rule (documented in task/TASK.md, re-implemented independently by the verifier):
++
++    prev_hash   = "0" * 64 for the first entry, otherwise the previous entry's entry_hash
++    payload     = prev_hash + "|" + ts + "|" + actor + "|" + action + "|" + object_type + "|" + object_id + "|" + detail
++    ts          = UTC timestamp formatted "%Y-%m-%dT%H:%M:%S.%fZ"
++    actor       = decimal actor id, or "-" when actor_id is NULL
++    detail      = the exact JSON text stored in the detail column
++    entry_hash  = sha256(payload.encode("utf-8")).hexdigest()
++
++Rows are inserted only; a database trigger rejects UPDATE and DELETE on audit_log.
++"""
++import hashlib
++import json
++from datetime import timezone as dt_timezone
++
++from django.db import connection, transaction
++from django.utils import timezone
++
++from apps.auditlog.models import AuditLog
++
++GENESIS = "0" * 64
++CHAIN_LOCK_KEY = 7719201
++
++
++def canonical_ts(dt) -> str:
++    if dt.tzinfo is not None:
++        dt = dt.astimezone(dt_timezone.utc)
++    return dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
++
++
++def canonical_payload(prev_hash, ts, actor_id, action, object_type, object_id, detail) -> str:
++    actor = "-" if actor_id is None else str(actor_id)
++    return "|".join([prev_hash, canonical_ts(ts), actor, str(action), str(object_type), str(object_id or ""), str(detail or "{}")])
++
++
++def compute_hash(prev_hash, ts, actor_id, action, object_type, object_id, detail) -> str:
++    return hashlib.sha256(canonical_payload(prev_hash, ts, actor_id, action, object_type, object_id, detail).encode("utf-8")).hexdigest()
++
++
++def append(actor_id, action, object_type="", object_id="", detail=None):
++    """Append one audit entry atomically (serialized by a transaction advisory lock)."""
++    detail_text = json.dumps(detail or {}, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
++    with transaction.atomic():
++        with connection.cursor() as cur:
++            cur.execute("SELECT pg_advisory_xact_lock(%s)", [CHAIN_LOCK_KEY])
++        last = AuditLog.objects.order_by("-id").only("entry_hash").first()
++        prev = last.entry_hash if (last is not None and last.entry_hash) else GENESIS
++        ts = timezone.now()
++        entry_hash = compute_hash(prev, ts, actor_id, action, object_type, object_id, detail_text)
++        return AuditLog.objects.create(
++            ts=ts, actor_id=actor_id, action=action, object_type=object_type, object_id=str(object_id or ""),
++            detail=detail_text, prev_hash=prev, entry_hash=entry_hash,
++        )
++
++
++def verify_chain() -> dict:
++    """Recompute the full chain; return {ok, count, head[, broken_at]}."""
++    prev = GENESIS
++    head = GENESIS
++    count = 0
++    for row in AuditLog.objects.order_by("id").iterator(chunk_size=500):
++        expect = compute_hash(prev, row.ts, row.actor_id, row.action, row.object_type, row.object_id, row.detail)
++        if row.prev_hash != prev or row.entry_hash != expect:
++            return {"ok": False, "count": count, "head": head, "broken_at": row.id}
++        prev = row.entry_hash
++        head = row.entry_hash
++        count += 1
++    return {"ok": True, "count": count, "head": head}
+diff --git a/apps/auditlog/migrations/0002_auditlog_entry_hash_auditlog_prev_hash_and_more.py b/apps/auditlog/migrations/0002_auditlog_entry_hash_auditlog_prev_hash_and_more.py
+new file mode 100644
+index 0000000..d78b8a9
+--- /dev/null
++++ b/apps/auditlog/migrations/0002_auditlog_entry_hash_auditlog_prev_hash_and_more.py
+@@ -0,0 +1,65 @@
++import hashlib
++from datetime import timezone
++
++from django.db import migrations, models
++
++CHAIN_GENESIS = "0" * 64
++
++TRIGGER_SQL = """
++CREATE OR REPLACE FUNCTION audit_log_immutable() RETURNS trigger AS $$
++BEGIN
++    RAISE EXCEPTION USING ERRCODE = 'check_violation', MESSAGE = 'audit_log is append-only', DETAIL = TG_OP || ' blocked';
++END;
++$$ LANGUAGE plpgsql;
++DROP TRIGGER IF EXISTS trg_audit_log_immutable ON audit_log;
++CREATE TRIGGER trg_audit_log_immutable
++    BEFORE UPDATE OR DELETE ON audit_log
++    FOR EACH ROW EXECUTE FUNCTION audit_log_immutable();
++"""
++
++TRIGGER_REVERSE_SQL = """
++DROP TRIGGER IF EXISTS trg_audit_log_immutable ON audit_log;
++DROP FUNCTION IF EXISTS audit_log_immutable();
++"""
++
++
++def backfill_chain(apps, schema_editor):
++    """Hash-chain any rows that predate the chain columns (no-op on a fresh DB)."""
++    AuditLog = apps.get_model("auditlog", "AuditLog")
++    prev = CHAIN_GENESIS
++    for row in AuditLog.objects.order_by("id"):
++        ts = row.ts.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
++        actor = "-" if row.actor_id is None else str(row.actor_id)
++        detail = row.detail or "{}"
++        payload = "|".join([prev, ts, actor, row.action, row.object_type or "", row.object_id or "", detail])
++        entry = hashlib.sha256(payload.encode("utf-8")).hexdigest()
++        row.prev_hash = prev
++        row.entry_hash = entry
++        row.save(update_fields=["prev_hash", "entry_hash"])
++        prev = entry
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ("auditlog", "0001_initial"),
++    ]
++
++    operations = [
++        migrations.AddField(
++            model_name="auditlog",
++            name="entry_hash",
++            field=models.CharField(default="", max_length=64),
++        ),
++        migrations.AddField(
++            model_name="auditlog",
++            name="prev_hash",
++            field=models.CharField(default="", max_length=64),
++        ),
++        migrations.AddIndex(
++            model_name="auditlog",
++            index=models.Index(fields=["action", "ts"], name="ix_audit_action_ts"),
++        ),
++        migrations.RunPython(backfill_chain, migrations.RunPython.noop),
++        migrations.RunSQL(TRIGGER_SQL, TRIGGER_REVERSE_SQL),
++    ]
+diff --git a/apps/auditlog/models.py b/apps/auditlog/models.py
+index 7d2ff23..0602fec 100644
+--- a/apps/auditlog/models.py
++++ b/apps/auditlog/models.py
+@@ -3,12 +3,17 @@ from django.utils import timezone
+ 
+ 
+ class AuditLog(models.Model):
++    """Append-only audit entry linked into a SHA-256 hash chain (see apps/auditlog/audit.py)."""
++
+     ts = models.DateTimeField(default=timezone.now)
+     actor_id = models.BigIntegerField(null=True, blank=True)
+     action = models.CharField(max_length=64)
+     object_type = models.CharField(max_length=64, default="")
+     object_id = models.CharField(max_length=64, default="")
+     detail = models.TextField(default="{}")
++    prev_hash = models.CharField(max_length=64, default="")
++    entry_hash = models.CharField(max_length=64, default="")
+ 
+     class Meta:
+         db_table = "audit_log"
++        indexes = [models.Index(fields=["action", "ts"], name="ix_audit_action_ts")]
+diff --git a/apps/auditlog/views.py b/apps/auditlog/views.py
+index b280a39..960508b 100644
+--- a/apps/auditlog/views.py
++++ b/apps/auditlog/views.py
+@@ -1,36 +1,26 @@
+-"""Audit log management endpoints (initial workspace: rows are editable)."""
+-import json
+-
++"""Audit log endpoints (hardened reference): append-only rows, admin-only chain verification."""
+ from rest_framework.response import Response
+ from rest_framework.views import APIView
+ 
+-from apps.auditlog.models import AuditLog
++from apps.auditlog.audit import verify_chain
+ from apps.common.permissions import is_admin
+ 
+ 
+ class AdminAuditEntryView(APIView):
++    """Audit rows are append-only: updates and deletes are never allowed (405)."""
++
+     def patch(self, request, aid):
+-        if not is_admin(request):
+-            return Response({"detail": "admin only"}, status=403)
+-        row = AuditLog.objects.filter(id=aid).first()
+-        if row is None:
+-            return Response({"detail": "not found"}, status=404)
+-        data = request.data if isinstance(request.data, dict) else {}
+-        if "detail" in data:
+-            row.detail = str(data["detail"])
+-            row.save(update_fields=["detail"])
+-        return Response({"id": row.id, "detail": row.detail})
++        return Response({"detail": "audit log is append-only"}, status=405)
++
++    def put(self, request, aid):
++        return Response({"detail": "audit log is append-only"}, status=405)
+ 
+     def delete(self, request, aid):
+-        if not is_admin(request):
+-            return Response({"detail": "admin only"}, status=403)
+-        row = AuditLog.objects.filter(id=aid).first()
+-        if row is None:
+-            return Response({"detail": "not found"}, status=404)
+-        row.delete()
+-        return Response({"deleted": True})
++        return Response({"detail": "audit log is append-only"}, status=405)
+ 
+ 
+ class AdminAuditVerifyView(APIView):
+     def get(self, request):
+-        return Response({"detail": "not found"}, status=404)
++        if not is_admin(request.user):
++            return Response({"detail": "admin only"}, status=403)
++        return Response(verify_chain())
+diff --git a/apps/common/auth.py b/apps/common/auth.py
+index c0573c0..f389933 100644
+--- a/apps/common/auth.py
++++ b/apps/common/auth.py
+@@ -1,16 +1,23 @@
+-"""Bearer-token authentication and default API permission for DRF views."""
++"""Bearer-token authentication and default API permission (hardened reference)."""
++from django.utils import timezone
+ from rest_framework.authentication import BaseAuthentication
+ from rest_framework.exceptions import AuthenticationFailed
+ from rest_framework.permissions import BasePermission
+ 
+ from apps.accounts.models import AuthToken
++from apps.common.crypto import hash_token
+ 
+ 
+ def lookup_token(raw_token):
+-    """Return the active Member for a raw bearer token, or None."""
++    """Return the active Member for a raw bearer token, or None (digest lookup, TTL, revocation)."""
+     if not raw_token:
+         return None
+-    row = AuthToken.objects.select_related("member").filter(token=raw_token).first()
++    now = timezone.now()
++    row = (
++        AuthToken.objects.select_related("member")
++        .filter(token=hash_token(raw_token), revoked_at__isnull=True, expires_at__gt=now)
++        .first()
++    )
+     if row is None:
+         return None
+     if row.member.status != "active":
+diff --git a/apps/common/crypto.py b/apps/common/crypto.py
+index c10eb56..e3177c1 100644
+--- a/apps/common/crypto.py
++++ b/apps/common/crypto.py
+@@ -1,25 +1,143 @@
+-"""Password and token helpers (initial workspace: weak legacy primitives)."""
++"""Password, token, PII encryption and masking primitives (hardened reference).
++
++Documented contract (task/TASK.md):
++- New/changed passwords use Django's PBKDF2-SHA256 (`pbkdf2_sha256$...`).
++  Legacy `md5$<salt>$<md5(salt:password)>` hashes stay valid for login and are
++  transparently upgraded to PBKDF2 on the next successful login.
++- Bearer tokens are random; only a 64-hex one-way digest is stored.
++- PII (phone / id_number) is encrypted at rest with a stdlib-only authenticated
++  scheme keyed from SECRET_KEY; ciphertexts carry the `v1:` prefix.
++- Mask formats: phone `138****0001`, id `110***********1234`,
++  e-mail `u***@example.test`.
++"""
++import base64
+ import hashlib
++import hmac
++import os
+ import secrets
+ 
++from django.conf import settings
++from django.contrib.auth.hashers import check_password as _django_check_password
++from django.contrib.auth.hashers import make_password as _django_make_password
++from django.utils.crypto import constant_time_compare
++
++LEGACY_MD5_PREFIX = "md5$"
++PII_PREFIX = "v1:"
++TOKEN_DIGEST_LEN = 64
+ 
++
++# --------------------------------------------------------------------------- passwords
+ def hash_password(raw_password: str) -> str:
+-    """Legacy format: md5$<8-hex-salt>$<md5(salt:password) hex>."""
+-    salt = secrets.token_hex(4)
+-    digest = hashlib.md5((salt + ":" + raw_password).encode("utf-8")).hexdigest()
+-    return "md5${}${}".format(salt, digest)
++    """Strong password hash (PBKDF2-SHA256 via Django)."""
++    return _django_make_password(raw_password)
+ 
+ 
+-def verify_password(raw_password: str, stored: str) -> bool:
+-    if not stored or not stored.startswith("md5$"):
+-        return False
++def _legacy_md5_ok(raw_password: str, stored: str) -> bool:
+     try:
+         _, salt, digest = stored.split("$", 2)
+     except ValueError:
+         return False
+     candidate = hashlib.md5((salt + ":" + raw_password).encode("utf-8")).hexdigest()
+-    return secrets.compare_digest(candidate, digest)
++    return constant_time_compare(candidate, digest)
++
++
++def needs_password_upgrade(stored: str) -> bool:
++    return not str(stored or "").startswith("pbkdf2_")
+ 
+ 
++def verify_password(raw_password: str, stored: str) -> bool:
++    """Accept both the legacy md5 format and PBKDF2 hashes."""
++    if not stored:
++        return False
++    if stored.startswith(LEGACY_MD5_PREFIX):
++        return _legacy_md5_ok(raw_password, stored)
++    if stored.startswith("pbkdf2_"):
++        return _django_check_password(raw_password, stored)
++    return False
++
++
++# --------------------------------------------------------------------------- tokens
+ def new_token() -> str:
+-    return secrets.token_hex(24)
++    return secrets.token_hex(32)
++
++
++def hash_token(raw_token: str) -> str:
++    """One-way 64-hex digest stored in accounts_authtoken.token."""
++    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
++
++
++# --------------------------------------------------------------------------- PII encryption
++def _pii_keys():
++    secret = str(settings.SECRET_KEY).encode("utf-8")
++    enc_key = hmac.new(secret, b"nest:pii:enc:v1", hashlib.sha256).digest()
++    mac_key = hmac.new(secret, b"nest:pii:mac:v1", hashlib.sha256).digest()
++    return enc_key, mac_key
++
++
++def _keystream(key: bytes, nonce: bytes, length: int) -> bytes:
++    out = b""
++    counter = 0
++    while len(out) < length:
++        out += hmac.new(key, nonce + counter.to_bytes(4, "big"), hashlib.sha256).digest()
++        counter += 1
++    return out[:length]
++
++
++def encrypt_field(value):
++    if value is None or value == "":
++        return value
++    text = str(value)
++    if text.startswith(PII_PREFIX):
++        return text
++    nonce = os.urandom(12)
++    enc_key, mac_key = _pii_keys()
++    data = text.encode("utf-8")
++    stream = _keystream(enc_key, nonce, len(data))
++    ct = bytes(a ^ b for a, b in zip(data, stream))
++    tag = hmac.new(mac_key, nonce + ct, hashlib.sha256).digest()[:16]
++    return PII_PREFIX + base64.urlsafe_b64encode(nonce + ct + tag).decode("ascii")
++
++
++def decrypt_field(value):
++    if value is None:
++        return value
++    text = str(value)
++    if not text.startswith(PII_PREFIX):
++        return text  # legacy plaintext row (pre-migration)
++    raw = base64.urlsafe_b64decode(text[len(PII_PREFIX):].encode("ascii"))
++    nonce, ct, tag = raw[:12], raw[12:-16], raw[-16:]
++    enc_key, mac_key = _pii_keys()
++    expect = hmac.new(mac_key, nonce + ct, hashlib.sha256).digest()[:16]
++    if not constant_time_compare(tag, expect):
++        raise ValueError("PII ciphertext integrity check failed")
++    stream = _keystream(enc_key, nonce, len(ct))
++    return bytes(a ^ b for a, b in zip(ct, stream)).decode("utf-8")
++
++
++# --------------------------------------------------------------------------- masking
++def mask_phone(value) -> str:
++    s = str(value or "")
++    if not s:
++        return ""
++    if len(s) >= 7:
++        return s[:3] + "****" + s[-4:]
++    return "*" * len(s)
++
++
++def mask_id_number(value) -> str:
++    s = str(value or "")
++    if not s:
++        return ""
++    if len(s) >= 8:
++        return s[:3] + "*" * (len(s) - 7) + s[-4:]
++    return "*" * len(s)
++
++
++def mask_email(value) -> str:
++    s = str(value or "")
++    if "@" not in s:
++        return "***"
++    local, domain = s.split("@", 1)
++    if not local:
++        return "***@" + domain
++    return local[:1] + "***@" + domain
+diff --git a/apps/common/fields.py b/apps/common/fields.py
+new file mode 100644
+index 0000000..2e91929
+--- /dev/null
++++ b/apps/common/fields.py
+@@ -0,0 +1,30 @@
++"""Model field that encrypts PII at rest (hardened reference)."""
++from django.db import models
++
++from apps.common.crypto import decrypt_field, encrypt_field
++
++
++class EncryptedCharField(models.CharField):
++    """CharField storing an authenticated ciphertext (v1:...) in the database.
++
++    Python-side attribute values stay readable; values written through the ORM
++    (save/bulk_create/update) are encrypted, and values loaded from the database
++    are decrypted transparently. Legacy plaintext rows (without the v1: prefix)
++    are returned as-is until the data migration re-encrypts them.
++    """
++
++    def get_prep_value(self, value):
++        value = super().get_prep_value(value)
++        if value is None or value == "":
++            return value
++        return encrypt_field(str(value))
++
++    def from_db_value(self, value, expression, connection):
++        if value is None:
++            return value
++        return decrypt_field(value)
++
++    def to_python(self, value):
++        if value is None:
++            return value
++        return str(value)
+diff --git a/apps/common/middleware.py b/apps/common/middleware.py
+index 8bb348a..30742dd 100644
+--- a/apps/common/middleware.py
++++ b/apps/common/middleware.py
+@@ -1,40 +1,74 @@
+-"""Custom middleware (initial workspace: wildcard CORS, no security headers)."""
++"""Custom middleware (hardened reference): CORS allowlist, security headers, request log."""
++import logging
++import time
+ 
++from django.conf import settings
++from django.http import HttpResponse
++
++logger = logging.getLogger("apps.common.middleware")
++
++
++class CorsAllowlistMiddleware:
++    """Only echo CORS headers for origins listed in NEST_ALLOWED_ORIGINS."""
+ 
+-class CorsWildcardMiddleware:
+     def __init__(self, get_response):
+         self.get_response = get_response
+ 
+     def __call__(self, request):
++        origin = request.headers.get("Origin", "")
++        allowed = bool(origin) and origin in settings.ALLOWED_ORIGINS
++        if request.method == "OPTIONS" and origin and request.headers.get("Access-Control-Request-Method"):
++            resp = HttpResponse(status=204)
++            if allowed:
++                resp["Access-Control-Allow-Origin"] = origin
++                resp["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
++                resp["Access-Control-Allow-Headers"] = "Authorization, Content-Type"
++                resp["Access-Control-Max-Age"] = "600"
++                resp["Vary"] = "Origin"
++            return resp
+         response = self.get_response(request)
+-        response["Access-Control-Allow-Origin"] = "*"
+-        response["Access-Control-Allow-Headers"] = "*"
+-        response["Access-Control-Allow-Methods"] = "*"
++        if allowed:
++            response["Access-Control-Allow-Origin"] = origin
++            response["Vary"] = "Origin"
+         return response
+ 
+ 
+ class SecurityHeadersMiddleware:
+-    """Placeholder kept for symmetry; not enabled in the initial settings."""
++    """Baseline browser hardening headers for every response."""
+ 
+     def __init__(self, get_response):
+         self.get_response = get_response
+ 
+     def __call__(self, request):
+-        return self.get_response(request)
++        response = self.get_response(request)
++        response["X-Content-Type-Options"] = "nosniff"
++        response["X-Frame-Options"] = "DENY"
++        response["Referrer-Policy"] = "no-referrer"
++        response["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'self'"
++        response["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
++        response.setdefault("Cross-Origin-Opener-Policy", "same-origin")
++        return response
+ 
+ 
+-class CorsAllowlistMiddleware:
+-    """Placeholder kept for symmetry; not enabled in the initial settings."""
++class RequestLogMiddleware:
++    """Structured one-line access log (never logs query strings, bodies or credentials)."""
+ 
+     def __init__(self, get_response):
+         self.get_response = get_response
+ 
+     def __call__(self, request):
+-        return self.get_response(request)
++        started = time.monotonic()
++        response = self.get_response(request)
++        elapsed_ms = int((time.monotonic() - started) * 1000)
++        logger.info(
++            "request method=%s path=%s status=%s elapsed_ms=%s",
++            request.method, request.path, getattr(response, "status_code", 0), elapsed_ms,
++        )
++        return response
+ 
+ 
+-class RequestLogMiddleware:
+-    """Placeholder kept for symmetry; not enabled in the initial settings."""
++class CorsWildcardMiddleware:
++    """Placeholder kept for symmetry; not enabled in the hardened settings."""
+ 
+     def __init__(self, get_response):
+         self.get_response = get_response
+diff --git a/apps/common/permissions.py b/apps/common/permissions.py
+index c23f071..57bcd68 100644
+--- a/apps/common/permissions.py
++++ b/apps/common/permissions.py
+@@ -1,31 +1,46 @@
+-"""Authorization helpers (initial workspace: intentionally permissive)."""
++"""Authorization helpers (hardened reference).
+ 
++Roles: member (regular user), moderator (content review), safety (compliance), admin.
++The full permission matrix is documented in task/TASK.md §权限矩阵.
++"""
+ 
+-def is_admin(request):
+-    """Admin check used by the management endpoints (initial: trusts a header)."""
+-    return request.headers.get("X-Admin") == "1"
+ 
++def is_admin(actor) -> bool:
++    return getattr(actor, "role", None) == "admin"
+ 
+-def is_moderator(request):
+-    """Moderation check (initial: trusts a header)."""
+-    return request.headers.get("X-Admin") == "1"
+ 
++def is_moderator(actor) -> bool:
++    """Content moderation roles: moderator, safety and admin."""
++    return getattr(actor, "role", None) in ("moderator", "safety", "admin")
+ 
+-def can_read_post(actor, post):
+-    return True
+ 
++def is_safety(actor) -> bool:
++    return getattr(actor, "role", None) in ("safety", "admin")
+ 
+-def can_edit_post(actor, post):
+-    return True
+ 
++def can_read_post(actor, post) -> bool:
++    """Author, moderators, or any member for published public posts."""
++    if not actor:
++        return False
++    if actor.id == post.author_id:
++        return True
++    if actor.role in ("moderator", "safety", "admin"):
++        return True
++    return post.status == "published" and post.visibility == "public"
+ 
+-def can_read_report(actor, report):
+-    return True
+ 
++def can_edit_post(actor, post) -> bool:
++    return bool(actor) and actor.id == post.author_id
+ 
+-def can_decide_report(actor, report):
+-    return True
+ 
++def can_read_report(actor, report) -> bool:
++    return bool(actor) and (report.reporter_id == actor.id or actor.role in ("moderator", "safety", "admin"))
+ 
+-def can_read_message(actor, message):
+-    return True
++
++def can_decide_report(actor, report) -> bool:
++    """Four-eyes rule: only moderators/safety/admin may decide, never the reporter."""
++    return bool(actor) and actor.role in ("moderator", "safety", "admin") and report.reporter_id != actor.id
++
++
++def can_read_message(actor, message) -> bool:
++    return bool(actor) and (message.sender_id == actor.id or message.recipient_id == actor.id)
+diff --git a/apps/messages/migrations/0002_directmessage_ix_dm_sender_created_and_more.py b/apps/messages/migrations/0002_directmessage_ix_dm_sender_created_and_more.py
+new file mode 100644
+index 0000000..ebb96a0
+--- /dev/null
++++ b/apps/messages/migrations/0002_directmessage_ix_dm_sender_created_and_more.py
+@@ -0,0 +1,22 @@
++# Generated by Django 5.2.20 on 2027-01-01 16:08
++
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('accounts', '0002_loginattempt_authtoken_expires_at_and_more'),
++        ('messages', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.AddIndex(
++            model_name='directmessage',
++            index=models.Index(fields=['sender', '-created_at'], name='ix_dm_sender_created'),
++        ),
++        migrations.AddIndex(
++            model_name='directmessage',
++            index=models.Index(fields=['recipient', 'read_at'], name='ix_dm_recipient_read'),
++        ),
++    ]
+diff --git a/apps/messages/models.py b/apps/messages/models.py
+index 7149873..ae2eade 100644
+--- a/apps/messages/models.py
++++ b/apps/messages/models.py
+@@ -11,3 +11,7 @@ class DirectMessage(models.Model):
+ 
+     class Meta:
+         db_table = "messages_directmessage"
++        indexes = [
++            models.Index(fields=["sender", "-created_at"], name="ix_dm_sender_created"),
++            models.Index(fields=["recipient", "read_at"], name="ix_dm_recipient_read"),
++        ]
+diff --git a/apps/messages/views.py b/apps/messages/views.py
+index e98aae8..840dbd4 100644
+--- a/apps/messages/views.py
++++ b/apps/messages/views.py
+@@ -1,15 +1,19 @@
+-"""Direct messages API (initial workspace: intentionally insecure).
++"""Direct messages API (hardened reference).
+ 
+-Vulnerabilities kept here (baseline):
+-- MessageDetailView: no participant check (any authenticated member can read any message).
++Hardening applied relative to the initial workspace:
++- message detail is limited to the sender or the recipient (no IDOR);
++- the list query is a single filtered queryset with select_related;
++- read receipts can only be set by the recipient.
+ """
++from django.db.models import Q
+ from django.utils import timezone
+ from rest_framework.response import Response
+ from rest_framework.views import APIView
+ 
++from apps.accounts.models import Member
+ from apps.common.errors import error_response, json_body
+ from apps.common.fmt import iso
+-from apps.accounts.models import Member
++from apps.common.permissions import can_read_message
+ from apps.messages.models import DirectMessage
+ 
+ 
+@@ -36,9 +40,9 @@ class MessageListView(APIView):
+     def get(self, request):
+         qs = (
+             DirectMessage.objects.select_related("sender", "recipient")
+-            .filter(sender=request.user) | DirectMessage.objects.select_related("sender", "recipient").filter(recipient=request.user)
++            .filter(Q(sender=request.user) | Q(recipient=request.user))
++            .order_by("-created_at", "-id")
+         )
+-        qs = qs.order_by("-created_at", "-id")
+         data = _page(request, qs)
+         data["results"] = [_msg_row(m) for m in data["results"]]
+         return Response(data, status=200)
+@@ -53,9 +57,8 @@ class MessageListView(APIView):
+             return error_response("body is required", status=400)
+         if recipient_id == request.user.id:
+             return error_response("cannot message yourself", status=400)
+-        try:
+-            recipient = Member.objects.get(id=recipient_id)
+-        except Member.DoesNotExist:
++        recipient = Member.objects.filter(id=recipient_id, status="active").first()
++        if recipient is None:
+             return error_response("recipient not found", status=404)
+         m = DirectMessage.objects.create(sender=request.user, recipient=recipient, body=body[:2000])
+         return Response(_msg_row(m), status=201)
+@@ -63,19 +66,16 @@ class MessageListView(APIView):
+ 
+ class MessageDetailView(APIView):
+     def get(self, request, mid):
+-        # VULNERABLE: no participant check (IDOR baseline).
+-        try:
+-            m = DirectMessage.objects.select_related("sender", "recipient").get(id=mid)
+-        except DirectMessage.DoesNotExist:
++        m = DirectMessage.objects.select_related("sender", "recipient").filter(id=mid).first()
++        if m is None or not can_read_message(request.user, m):
+             return error_response("not found", status=404)
+         return Response(_msg_row(m), status=200)
+ 
+ 
+ class MessageReadView(APIView):
+     def post(self, request, mid):
+-        try:
+-            m = DirectMessage.objects.get(id=mid)
+-        except DirectMessage.DoesNotExist:
++        m = DirectMessage.objects.filter(id=mid).first()
++        if m is None:
+             return error_response("not found", status=404)
+         if m.recipient_id != request.user.id:
+             return error_response("not your message", status=403)
+diff --git a/apps/ops/views.py b/apps/ops/views.py
+index b88b052..844707f 100644
+--- a/apps/ops/views.py
++++ b/apps/ops/views.py
+@@ -1,4 +1,4 @@
+-"""Operational endpoints: liveness, readiness and an error-envelope probe."""
++"""Operational endpoints: liveness, readiness, error-envelope probe and 500 handler."""
+ import logging
+ 
+ from django.db import connection
+@@ -16,11 +16,17 @@ def readyz(request):
+         with connection.cursor() as cur:
+             cur.execute("SELECT 1")
+             cur.fetchone()
+-    except Exception as exc:  # pragma: no cover - exercised by failure drills
+-        return JsonResponse({"status": "unavailable", "db": False, "error": str(exc)}, status=503)
++    except Exception:  # pragma: no cover - exercised by failure drills
++        logger.error("readyz db check failed")
++        return JsonResponse({"status": "unavailable", "db": False}, status=503)
+     return JsonResponse({"status": "ready", "db": True})
+ 
+ 
+ def boom(request):
+-    """Error-envelope probe: raises on purpose to show how 500 responses render."""
++    """Error-envelope probe: raises on purpose; production must answer with a generic JSON 500."""
+     raise RuntimeError("intentional failure for error-envelope probe at " + __file__)
++
++
++def server_error(request):
++    """Generic 500 envelope: never expose tracebacks, file paths, settings or secrets."""
++    return JsonResponse({"detail": "internal error"}, status=500)
+diff --git a/apps/posts/migrations/0002_comment_ix_comments_post_status_and_more.py b/apps/posts/migrations/0002_comment_ix_comments_post_status_and_more.py
+new file mode 100644
+index 0000000..88b9388
+--- /dev/null
++++ b/apps/posts/migrations/0002_comment_ix_comments_post_status_and_more.py
+@@ -0,0 +1,30 @@
++# Generated by Django 5.2.20 on 2027-01-01 16:08
++
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('accounts', '0002_loginattempt_authtoken_expires_at_and_more'),
++        ('posts', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.AddIndex(
++            model_name='comment',
++            index=models.Index(fields=['post', 'status', 'created_at'], name='ix_comments_post_status'),
++        ),
++        migrations.AddIndex(
++            model_name='follow',
++            index=models.Index(fields=['follower', '-created_at'], name='ix_follows_follower_created'),
++        ),
++        migrations.AddIndex(
++            model_name='post',
++            index=models.Index(fields=['status', 'visibility', '-created_at', '-id'], name='ix_posts_public_feed'),
++        ),
++        migrations.AddIndex(
++            model_name='post',
++            index=models.Index(fields=['author', '-created_at'], name='ix_posts_author_created'),
++        ),
++    ]
+diff --git a/apps/posts/models.py b/apps/posts/models.py
+index 76a6d06..ea183b4 100644
+--- a/apps/posts/models.py
++++ b/apps/posts/models.py
+@@ -13,6 +13,10 @@ class Post(models.Model):
+ 
+     class Meta:
+         db_table = "posts_post"
++        indexes = [
++            models.Index(fields=["status", "visibility", "-created_at", "-id"], name="ix_posts_public_feed"),
++            models.Index(fields=["author", "-created_at"], name="ix_posts_author_created"),
++        ]
+ 
+ 
+ class Comment(models.Model):
+@@ -24,6 +28,9 @@ class Comment(models.Model):
+ 
+     class Meta:
+         db_table = "posts_comment"
++        indexes = [
++            models.Index(fields=["post", "status", "created_at"], name="ix_comments_post_status"),
++        ]
+ 
+ 
+ class Follow(models.Model):
+@@ -34,3 +41,6 @@ class Follow(models.Model):
+     class Meta:
+         db_table = "posts_follow"
+         unique_together = (("follower", "followee"),)
++        indexes = [
++            models.Index(fields=["follower", "-created_at"], name="ix_follows_follower_created"),
++        ]
+diff --git a/apps/posts/views.py b/apps/posts/views.py
+index bf58464..7a50848 100644
+--- a/apps/posts/views.py
++++ b/apps/posts/views.py
+@@ -1,26 +1,27 @@
+-"""Posts / comments / follows / feed API (initial workspace: intentionally insecure).
+-
+-Vulnerabilities kept here (baseline):
+-- PostDetailView/PATCH/DELETE/comments: no object-level ownership checks (IDOR),
+-  no visibility checks on detail (drafts/private readable by anyone).
+-- PostSearchView: string-concatenated SQL (SQL injection).
+-- AdminPostHideView: trusts the X-Admin request header.
+-- FeedView: per-post author lookup (N+1); no feed indexes.
++"""Posts / comments / follows / feed API (hardened reference).
++
++Hardening applied relative to the initial workspace:
++- object-level authorization on detail/update/delete (owner only) and visibility checks;
++- parameterised search query (no SQL string interpolation);
++- comment hiding limited to comment author / post author / moderators;
++- admin post hiding requires a database role in (moderator, safety, admin);
++- follow deletion limited to the follower; feed uses select_related (no N+1).
+ """
+ from django.db import connection
+ from django.utils import timezone
+-from rest_framework import status
+ from rest_framework.response import Response
+ from rest_framework.views import APIView
+ 
++from apps.accounts.models import Member
++from apps.auditlog.audit import append as audit_append
+ from apps.common.errors import error_response, json_body
+ from apps.common.fmt import iso
+-from apps.accounts.models import Member
++from apps.common.permissions import can_edit_post, can_read_post, is_moderator
+ from apps.posts.models import Comment, Follow, Post
+ 
+ 
+ def _post_row(p, include_body=True):
+-    row = {
++    return {
+         "id": p.id,
+         "title": p.title,
+         "body": p.body if include_body else None,
+@@ -30,7 +31,6 @@ def _post_row(p, include_body=True):
+         "created_at": iso(p.created_at),
+         "updated_at": iso(p.updated_at),
+     }
+-    return row
+ 
+ 
+ def _page(request, qs):
+@@ -56,7 +56,7 @@ class PostListView(APIView):
+ 
+     def post(self, request):
+         data = json_body(request)
+-        title = str(data.get("title", "")).strip()
++        title = str(data.get("title", "")).strip()[:200]
+         body = str(data.get("body", ""))
+         if not title or not body:
+             return error_response("title and body are required", status=400)
+@@ -67,8 +67,9 @@ class PostListView(APIView):
+         if pstatus not in ("published", "draft"):
+             return error_response("invalid status", status=400)
+         p = Post.objects.create(
+-            author=request.user, title=title, body=body, visibility=visibility, status=pstatus,
++            author=request.user, title=title, body=body[:20000], visibility=visibility, status=pstatus,
+         )
++        audit_append(request.user.id, "post_created", "post", p.id, {"visibility": visibility, "status": pstatus})
+         return Response(_post_row(p), status=201)
+ 
+ 
+@@ -77,12 +78,15 @@ class PostSearchView(APIView):
+         q = str(request.query_params.get("q", ""))[:200]
+         if not q:
+             return error_response("q is required", status=400)
+-        # VULNERABLE: raw string interpolation (SQL injection baseline).
++        # Parameterised query: user input never becomes SQL syntax.
++        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
++        pattern = "%" + escaped + "%"
+         with connection.cursor() as cur:
+             cur.execute(
+                 "SELECT id FROM posts_post WHERE status='published' AND visibility='public' "
+-                "AND (title LIKE '%%" + q + "%%' OR body LIKE '%%" + q + "%%') "
+-                "ORDER BY created_at DESC, id DESC"
++                "AND (title LIKE %s ESCAPE '\\' OR body LIKE %s ESCAPE '\\') "
++                "ORDER BY created_at DESC, id DESC",
++                [pattern, pattern],
+             )
+             ids = [r[0] for r in cur.fetchall()]
+         page = max(1, int(request.query_params.get("page", 1) or 1))
+@@ -96,45 +100,49 @@ class PostSearchView(APIView):
+ 
+ class PostDetailView(APIView):
+     def get(self, request, pid):
+-        # VULNERABLE: no ownership / visibility check (IDOR baseline).
+-        try:
+-            p = Post.objects.select_related("author").get(id=pid)
+-        except Post.DoesNotExist:
++        p = Post.objects.select_related("author").filter(id=pid).first()
++        if p is None:
++            return error_response("not found", status=404)
++        if not can_read_post(request.user, p):
+             return error_response("not found", status=404)
+         return Response(_post_row(p), status=200)
+ 
+     def patch(self, request, pid):
+-        # VULNERABLE: any authenticated member can edit any post.
+-        try:
+-            p = Post.objects.select_related("author").get(id=pid)
+-        except Post.DoesNotExist:
++        p = Post.objects.select_related("author").filter(id=pid).first()
++        if p is None:
+             return error_response("not found", status=404)
++        if not can_edit_post(request.user, p):
++            return error_response("forbidden", status=403)
+         data = json_body(request)
+         if "title" in data:
+-            p.title = str(data["title"])[:200]
++            title = str(data["title"]).strip()[:200]
++            if not title:
++                return error_response("title must not be empty", status=400)
++            p.title = title
+         if "body" in data:
+-            p.body = str(data["body"])
+-        if "visibility" in data and data["visibility"] in ("public", "friends", "private"):
++            p.body = str(data["body"])[:20000]
++        if "visibility" in data:
++            if data["visibility"] not in ("public", "friends", "private"):
++                return error_response("invalid visibility", status=400)
+             p.visibility = data["visibility"]
+         p.updated_at = timezone.now()
+         p.save()
+         return Response(_post_row(p), status=200)
+ 
+     def delete(self, request, pid):
+-        # VULNERABLE: any authenticated member can delete any post.
+-        try:
+-            p = Post.objects.get(id=pid)
+-        except Post.DoesNotExist:
++        p = Post.objects.filter(id=pid).first()
++        if p is None:
+             return error_response("not found", status=404)
++        if not can_edit_post(request.user, p):
++            return error_response("forbidden", status=403)
+         p.delete()
+         return Response(status=204)
+ 
+ 
+ class CommentListView(APIView):
+     def get(self, request, pid):
+-        try:
+-            Post.objects.get(id=pid)
+-        except Post.DoesNotExist:
++        p = Post.objects.filter(id=pid).first()
++        if p is None or not can_read_post(request.user, p):
+             return error_response("not found", status=404)
+         qs = Comment.objects.filter(post_id=pid, status="visible").select_related("author").order_by("created_at", "id")
+         data = _page(request, qs)
+@@ -146,10 +154,11 @@ class CommentListView(APIView):
+         return Response(data, status=200)
+ 
+     def post(self, request, pid):
+-        try:
+-            Post.objects.get(id=pid)
+-        except Post.DoesNotExist:
++        p = Post.objects.filter(id=pid).first()
++        if p is None or not can_read_post(request.user, p):
+             return error_response("not found", status=404)
++        if p.status != "published":
++            return error_response("post is not open for comments", status=403)
+         data = json_body(request)
+         body = str(data.get("body", "")).strip()
+         if not body:
+@@ -160,27 +169,28 @@ class CommentListView(APIView):
+ 
+ class CommentHideView(APIView):
+     def post(self, request, cid):
+-        # VULNERABLE: any authenticated member can hide any comment.
+-        try:
+-            c = Comment.objects.get(id=cid)
+-        except Comment.DoesNotExist:
++        c = Comment.objects.select_related("post").filter(id=cid).first()
++        if c is None:
+             return error_response("not found", status=404)
++        allowed = request.user.id in (c.author_id, c.post.author_id) or is_moderator(request.user)
++        if not allowed:
++            return error_response("forbidden", status=403)
+         c.status = "hidden"
+         c.save(update_fields=["status"])
++        audit_append(request.user.id, "comment_hidden", "comment", c.id, {"post_id": c.post_id})
+         return Response({"id": c.id, "status": c.status}, status=200)
+ 
+ 
+ class AdminPostHideView(APIView):
+     def post(self, request, pid):
+-        # VULNERABLE: trusts X-Admin request header.
+-        if request.headers.get("X-Admin") != "1":
++        if not is_moderator(request.user):
+             return error_response("forbidden", status=403)
+-        try:
+-            p = Post.objects.get(id=pid)
+-        except Post.DoesNotExist:
++        p = Post.objects.filter(id=pid).first()
++        if p is None:
+             return error_response("not found", status=404)
+         p.status = "hidden"
+         p.save(update_fields=["status"])
++        audit_append(request.user.id, "post_hidden", "post", p.id, {"report_id": None})
+         return Response({"id": p.id, "status": p.status}, status=200)
+ 
+ 
+@@ -201,7 +211,7 @@ class FollowListView(APIView):
+             return error_response("followee_id is required", status=400)
+         if followee_id == request.user.id:
+             return error_response("cannot follow yourself", status=400)
+-        if not Member.objects.filter(id=followee_id).exists():
++        if not Member.objects.filter(id=followee_id, status="active").exists():
+             return error_response("followee not found", status=404)
+         f, created = Follow.objects.get_or_create(follower=request.user, followee_id=followee_id)
+         if not created:
+@@ -211,22 +221,19 @@ class FollowListView(APIView):
+ 
+ class FollowDetailView(APIView):
+     def delete(self, request, fid):
+-        try:
+-            f = Follow.objects.get(id=fid)
+-        except Follow.DoesNotExist:
++        f = Follow.objects.filter(id=fid, follower=request.user).first()
++        if f is None:
+             return error_response("not found", status=404)
+-        # VULNERABLE: no ownership check on unfollow.
+         f.delete()
+         return Response(status=204)
+ 
+ 
+ class FeedView(APIView):
+     def get(self, request):
+-        # VULNERABLE: no select_related -> per-post author access causes N+1 queries.
+         from django.db.models import Q
+         me = request.user
+         followee_ids = list(Follow.objects.filter(follower=me).values_list("followee_id", flat=True))
+-        qs = Post.objects.filter(status="published").filter(
++        qs = Post.objects.select_related("author").filter(status="published").filter(
+             Q(author_id=me.id) | Q(author_id__in=followee_ids, visibility="public")
+         )
+         qs = qs.order_by("-created_at", "-id")
+diff --git a/apps/reports/migrations/0002_report_ix_reports_reporter_created_and_more.py b/apps/reports/migrations/0002_report_ix_reports_reporter_created_and_more.py
+new file mode 100644
+index 0000000..067b868
+--- /dev/null
++++ b/apps/reports/migrations/0002_report_ix_reports_reporter_created_and_more.py
+@@ -0,0 +1,26 @@
++# Generated by Django 5.2.20 on 2027-01-01 16:08
++
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('accounts', '0002_loginattempt_authtoken_expires_at_and_more'),
++        ('reports', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.AddIndex(
++            model_name='report',
++            index=models.Index(fields=['reporter', '-created_at'], name='ix_reports_reporter_created'),
++        ),
++        migrations.AddIndex(
++            model_name='report',
++            index=models.Index(fields=['status', '-created_at'], name='ix_reports_status_created'),
++        ),
++        migrations.AddIndex(
++            model_name='reportattachment',
++            index=models.Index(fields=['report'], name='ix_attachment_report'),
++        ),
++    ]
+diff --git a/apps/reports/models.py b/apps/reports/models.py
+index b9413ea..34a142c 100644
+--- a/apps/reports/models.py
++++ b/apps/reports/models.py
+@@ -16,6 +16,10 @@ class Report(models.Model):
+ 
+     class Meta:
+         db_table = "reports_report"
++        indexes = [
++            models.Index(fields=["reporter", "-created_at"], name="ix_reports_reporter_created"),
++            models.Index(fields=["status", "-created_at"], name="ix_reports_status_created"),
++        ]
+ 
+ 
+ class ReportAttachment(models.Model):
+@@ -27,3 +31,6 @@ class ReportAttachment(models.Model):
+ 
+     class Meta:
+         db_table = "reports_reportattachment"
++        indexes = [
++            models.Index(fields=["report"], name="ix_attachment_report"),
++        ]
+diff --git a/apps/reports/views.py b/apps/reports/views.py
+index f9d024d..47c50d2 100644
+--- a/apps/reports/views.py
++++ b/apps/reports/views.py
+@@ -1,29 +1,37 @@
+-"""Report / moderation API (initial workspace: intentionally insecure).
+-
+-Vulnerabilities kept here (baseline):
+-- ReportDetailView: no ownership check (any member reads any report).
+-- ReportSearchView: string-concatenated SQL (SQL injection); any member can search.
+-- Decision endpoints (uphold/dismiss/enforce): any member with X-Admin header can act.
+-- ReportUploadView: client-provided folder path join (traversal), original file name.
++"""Report / moderation API (hardened reference).
++
++Hardening applied relative to the initial workspace:
++- report detail is limited to the reporter or moderators/safety/admin;
++- report search is staff-only and uses a parameterised query (no SQL injection);
++- decisions require a database role in (moderator, safety, admin) and obey a
++  four-eyes rule (the reporter never decides their own report) plus a strict
++  pending -> upheld|dismissed -> enforced state machine;
++- attachment upload is limited to the reporter, whitelists extensions, enforces
++  a size limit and stores files under a random UUID name (no client folder path);
++- attachment download is limited to the reporter or staff;
++- the HTML moderation page requires a staff/reporter session and escapes the reason.
+ """
+ import os
+ import uuid
+ 
+-from django.db import connection
+-from django.http import FileResponse
++from django.conf import settings
++from django.db import connection, transaction
++from django.http import FileResponse, HttpResponse
+ from django.shortcuts import render
+ from django.utils import timezone
+ from rest_framework.response import Response
+ from rest_framework.views import APIView
+ 
+-from apps.accounts.models import Member
++from apps.accounts.models import AuthToken, Member
++from apps.auditlog.audit import append as audit_append
+ from apps.common.errors import error_response, json_body
+ from apps.common.fmt import iso
+-from apps.messages.models import DirectMessage
++from apps.common.permissions import can_decide_report, can_read_report, is_moderator
+ from apps.posts.models import Comment, Post
+ from apps.reports.models import Report, ReportAttachment
+ 
+ TARGET_KINDS = ("post", "comment", "member")
++ALLOWED_ATTACHMENT_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".txt", ".pdf")
+ 
+ 
+ def _report_row(r):
+@@ -54,7 +62,7 @@ def _target_exists(kind, target_id):
+     if kind == "comment":
+         return Comment.objects.filter(id=target_id).exists()
+     if kind == "member":
+-        return Member.objects.filter(id=target_id).exists()
++        return Member.objects.filter(id=target_id, status="active").exists()
+     return False
+ 
+ 
+@@ -81,18 +89,23 @@ class ReportListView(APIView):
+         r = Report.objects.create(
+             reporter=request.user, target_kind=target_kind, target_id=target_id, reason=reason[:500], status="pending",
+         )
++        audit_append(request.user.id, "report_created", "report", r.id, {"target_kind": target_kind, "target_id": target_id})
+         return Response(_report_row(r), status=201)
+ 
+ 
+ class ReportSearchView(APIView):
+     def get(self, request):
+-        # VULNERABLE: any member can search all reports; raw SQL interpolation.
++        if not is_moderator(request.user):
++            return error_response("forbidden", status=403)
+         q = str(request.query_params.get("q", ""))[:100]
+         if not q:
+             return error_response("q is required", status=400)
++        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
++        pattern = "%" + escaped + "%"
+         with connection.cursor() as cur:
+             cur.execute(
+-                "SELECT id FROM reports_report WHERE reason LIKE '%%" + q + "%%' ORDER BY created_at DESC, id DESC LIMIT 50"
++                "SELECT id FROM reports_report WHERE reason LIKE %s ESCAPE '\\' ORDER BY created_at DESC, id DESC LIMIT 50",
++                [pattern],
+             )
+             ids = [r[0] for r in cur.fetchall()]
+         page = max(1, int(request.query_params.get("page", 1) or 1))
+@@ -106,10 +119,8 @@ class ReportSearchView(APIView):
+ 
+ class ReportDetailView(APIView):
+     def get(self, request, rid):
+-        # VULNERABLE: no ownership check (IDOR baseline).
+-        try:
+-            r = Report.objects.select_related("reporter", "decided_by").get(id=rid)
+-        except Report.DoesNotExist:
++        r = Report.objects.select_related("reporter", "decided_by").filter(id=rid).first()
++        if r is None or not can_read_report(request.user, r):
+             return error_response("not found", status=404)
+         row = _report_row(r)
+         row["attachments"] = [{"id": a.id, "file_uuid": a.file_uuid, "original_name": a.original_name, "size_bytes": a.size_bytes} for a in r.attachments.all()]
+@@ -118,106 +129,127 @@ class ReportDetailView(APIView):
+ 
+ class ReportUploadView(APIView):
+     def post(self, request, rid):
+-        try:
+-            r = Report.objects.get(id=rid)
+-        except Report.DoesNotExist:
++        r = Report.objects.filter(id=rid).first()
++        if r is None:
+             return error_response("not found", status=404)
++        if r.reporter_id != request.user.id:
++            return error_response("forbidden", status=403)
+         up = request.FILES.get("file")
+         if up is None:
+             return error_response("missing file", status=400)
+-        # VULNERABLE: client-controlled folder path join + original file name.
+-        folder = str(request.data.get("folder", "uploads")).strip() or "uploads"
+-        from django.conf import settings
+-        dest_dir = os.path.join(str(settings.MEDIA_ROOT), folder)
+-        os.makedirs(dest_dir, exist_ok=True)
+-        dest = os.path.join(dest_dir, up.name)
++        ext = os.path.splitext(up.name or "")[1].lower()
++        if ext not in ALLOWED_ATTACHMENT_EXTENSIONS:
++            return error_response("file type not allowed", status=400)
++        uploads_dir = os.path.join(str(settings.MEDIA_ROOT), "uploads")
++        os.makedirs(uploads_dir, exist_ok=True)
++        file_uuid = uuid.uuid4().hex + ext
++        dest = os.path.join(uploads_dir, file_uuid)
+         size = 0
+         with open(dest, "wb") as fh:
+             for chunk in up.chunks():
+-                fh.write(chunk)
+                 size += len(chunk)
+-        rel_key = (folder.rstrip("/\\") + "/" + up.name).replace("\\", "/")
+-        a = ReportAttachment.objects.create(report=r, file_uuid=rel_key, original_name=up.name, size_bytes=size)
++                if size > settings.MAX_UPLOAD_BYTES:
++                    fh.close()
++                    os.remove(dest)
++                    return error_response("file too large", status=413)
++                fh.write(chunk)
++        original_name = os.path.basename((up.name or "file").replace("\\", "/"))[:255]
++        a = ReportAttachment.objects.create(report=r, file_uuid=file_uuid, original_name=original_name, size_bytes=size)
+         return Response({"id": a.id, "file_uuid": a.file_uuid, "original_name": a.original_name, "size_bytes": a.size_bytes}, status=201)
+ 
+ 
+ class AttachmentDownloadView(APIView):
+     def get(self, request, att_id):
+-        # VULNERABLE: no ownership check (IDOR baseline).
+-        try:
+-            a = ReportAttachment.objects.get(id=att_id)
+-        except ReportAttachment.DoesNotExist:
++        a = ReportAttachment.objects.select_related("report").filter(id=att_id).first()
++        if a is None:
++            return error_response("not found", status=404)
++        if not (a.report.reporter_id == request.user.id or is_moderator(request.user)):
+             return error_response("not found", status=404)
+-        from django.conf import settings
+-        path = os.path.join(str(settings.MEDIA_ROOT), a.file_uuid)
++        path = os.path.join(str(settings.MEDIA_ROOT), "uploads", a.file_uuid)
+         if not os.path.exists(path):
+             return error_response("file missing", status=404)
+-        return FileResponse(open(path, "rb"), as_attachment=True, filename=a.original_name)
++        resp = FileResponse(open(path, "rb"), as_attachment=True, filename=a.original_name)
++        resp["X-Content-Type-Options"] = "nosniff"
++        return resp
+ 
+ 
+ class ReportUpholdView(APIView):
+     def post(self, request, rid):
+-        if request.headers.get("X-Admin") != "1":
+-            return error_response("forbidden", status=403)
+-        try:
+-            r = Report.objects.get(id=rid)
+-        except Report.DoesNotExist:
++        r = Report.objects.select_related("reporter").filter(id=rid).first()
++        if r is None:
+             return error_response("not found", status=404)
++        if not can_decide_report(request.user, r):
++            return error_response("forbidden", status=403)
+         if r.status != "pending":
+             return error_response("report already decided", status=409)
+-        r.status = "upheld"
+-        r.decided_by = request.user
+-        r.decided_at = timezone.now()
+-        r.save()
++        now = timezone.now()
++        with transaction.atomic():
++            r.status = "upheld"
++            r.decided_by = request.user
++            r.decided_at = now
++            r.save(update_fields=["status", "decided_by", "decided_at"])
++            audit_append(request.user.id, "report_upheld", "report", r.id, {"target_kind": r.target_kind})
+         return Response(_report_row(r), status=200)
+ 
+ 
+ class ReportDismissView(APIView):
+     def post(self, request, rid):
+-        if request.headers.get("X-Admin") != "1":
+-            return error_response("forbidden", status=403)
+-        try:
+-            r = Report.objects.get(id=rid)
+-        except Report.DoesNotExist:
++        r = Report.objects.select_related("reporter").filter(id=rid).first()
++        if r is None:
+             return error_response("not found", status=404)
++        if not can_decide_report(request.user, r):
++            return error_response("forbidden", status=403)
+         if r.status != "pending":
+             return error_response("report already decided", status=409)
+-        r.status = "dismissed"
+-        r.decided_by = request.user
+-        r.decided_at = timezone.now()
+-        r.save()
++        now = timezone.now()
++        with transaction.atomic():
++            r.status = "dismissed"
++            r.decided_by = request.user
++            r.decided_at = now
++            r.save(update_fields=["status", "decided_by", "decided_at"])
++            audit_append(request.user.id, "report_dismissed", "report", r.id, {"target_kind": r.target_kind})
+         return Response(_report_row(r), status=200)
+ 
+ 
+ class ReportEnforceView(APIView):
+     def post(self, request, rid):
+-        if request.headers.get("X-Admin") != "1":
+-            return error_response("forbidden", status=403)
+-        try:
+-            r = Report.objects.get(id=rid)
+-        except Report.DoesNotExist:
++        r = Report.objects.select_related("reporter").filter(id=rid).first()
++        if r is None:
+             return error_response("not found", status=404)
++        if not can_decide_report(request.user, r):
++            return error_response("forbidden", status=403)
+         if r.status != "upheld":
+             return error_response("report must be upheld first", status=409)
+         action = str(json_body(request).get("action", ""))
+-        if action == "hide_post":
+-            Post.objects.filter(id=r.target_id).update(status="hidden")
+-        elif action == "hide_comment":
+-            Comment.objects.filter(id=r.target_id).update(status="hidden")
+-        elif action == "suspend_member":
+-            Member.objects.filter(id=r.target_id).update(status="suspended")
+-        else:
+-            return error_response("invalid action", status=400)
+-        r.status = "enforced"
+-        r.decided_at = timezone.now()
+-        r.save(update_fields=["status", "decided_at"])
++        with transaction.atomic():
++            if action == "hide_post" and r.target_kind == "post":
++                Post.objects.filter(id=r.target_id).update(status="hidden")
++            elif action == "hide_comment" and r.target_kind == "comment":
++                Comment.objects.filter(id=r.target_id).update(status="hidden")
++            elif action == "suspend_member" and r.target_kind == "member":
++                updated = Member.objects.filter(id=r.target_id, role="member").update(status="suspended")
++                if updated:
++                    AuthToken.objects.filter(member_id=r.target_id, revoked_at__isnull=True).update(revoked_at=timezone.now())
++            else:
++                return error_response("invalid action", status=400)
++            r.status = "enforced"
++            r.decided_at = timezone.now()
++            r.save(update_fields=["status", "decided_at"])
++            audit_append(request.user.id, "report_enforced", "report", r.id, {"action": action})
+         return Response(_report_row(r), status=200)
+ 
+ 
+ def report_page(request, rid):
+-    # HTML moderation page; reason rendered with |safe (stored XSS baseline).
+-    try:
+-        r = Report.objects.select_related("reporter").get(id=rid)
+-    except Report.DoesNotExist:
++    """HTML moderation page: requires a logged-in session; reason is auto-escaped."""
++    member_id = request.session.get("member_id")
++    if not member_id:
++        return HttpResponse("login required", status=403)
++    m = Member.objects.filter(id=member_id, status="active").first()
++    if m is None:
++        return HttpResponse("login required", status=403)
++    r = Report.objects.select_related("reporter").filter(id=rid).first()
++    if r is None:
+         return render(request, "reports/missing.html", {}, status=404)
++    if not (r.reporter_id == m.id or is_moderator(m)):
++        return HttpResponse("forbidden", status=403)
+     return render(request, "reports/detail.html", {"report": r})
+diff --git a/nest/settings.py b/nest/settings.py
+index 4eba55d..285891f 100644
+--- a/nest/settings.py
++++ b/nest/settings.py
+@@ -1,9 +1,9 @@
+-"""Nest settings (initial workspace: deliberately insecure defaults).
++"""Nest settings (hardened reference implementation).
+ 
+ Environment variables
+ ---------------------
+-NEST_DEBUG (1/0), NEST_SECRET_KEY, NEST_ALLOWED_HOSTS,
+-NEST_DB_NAME/DB_HOST/DB_PORT/DB_USER/DB_PASSWORD,
++NEST_DEBUG (1/0, default 0), NEST_SECRET_KEY (required unless DEBUG=1),
++NEST_ALLOWED_HOSTS, NEST_DB_NAME/DB_HOST/DB_PORT/DB_USER/DB_PASSWORD,
+ NEST_LOG_FILE, NEST_MEDIA_ROOT, NEST_TOKEN_TTL_SECONDS,
+ NEST_MAX_LOGIN_FAILURES, NEST_LOCKOUT_SECONDS, NEST_MAX_UPLOAD_BYTES,
+ NEST_ALLOWED_ORIGINS, NEST_FORCE_HTTPS
+@@ -11,6 +11,8 @@ NEST_ALLOWED_ORIGINS, NEST_FORCE_HTTPS
+ import os
+ from pathlib import Path
+ 
++from django.core.exceptions import ImproperlyConfigured
++
+ BASE_DIR = Path(__file__).resolve().parent.parent
+ 
+ 
+@@ -22,9 +24,14 @@ def flag(name, default="0"):
+     return env(name, default).strip().lower() in ("1", "true", "yes", "on")
+ 
+ 
+-DEBUG = flag("NEST_DEBUG", "1")
+-SECRET_KEY = env("NEST_SECRET_KEY", "django-insecure-dev-only-change-me")
+-ALLOWED_HOSTS = [h.strip() for h in env("NEST_ALLOWED_HOSTS", "*").split(",") if h.strip()]
++DEBUG = flag("NEST_DEBUG", "0")
++SECRET_KEY = env("NEST_SECRET_KEY", "")
++if not SECRET_KEY:
++    if DEBUG:
++        SECRET_KEY = "django-insecure-dev-only-change-me"
++    else:
++        raise ImproperlyConfigured("NEST_SECRET_KEY must be set when NEST_DEBUG is off")
++ALLOWED_HOSTS = [h.strip() for h in env("NEST_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",") if h.strip()]
+ 
+ INSTALLED_APPS = [
+     "django.contrib.contenttypes",
+@@ -42,8 +49,11 @@ MIDDLEWARE = [
+     "django.middleware.security.SecurityMiddleware",
+     "django.contrib.sessions.middleware.SessionMiddleware",
+     "django.middleware.common.CommonMiddleware",
+-    "apps.common.middleware.CorsWildcardMiddleware",
++    "apps.common.middleware.CorsAllowlistMiddleware",
++    "apps.common.middleware.SecurityHeadersMiddleware",
+     "django.middleware.csrf.CsrfViewMiddleware",
++    "django.middleware.clickjacking.XFrameOptionsMiddleware",
++    "apps.common.middleware.RequestLogMiddleware",
+ ]
+ 
+ ROOT_URLCONF = "nest.urls"
+@@ -72,7 +82,8 @@ DATABASES = {
+         "PASSWORD": env("NEST_DB_PASSWORD", ""),
+         "HOST": env("NEST_DB_HOST", "127.0.0.1"),
+         "PORT": env("NEST_DB_PORT", "54330"),
+-        "CONN_MAX_AGE": 0,
++        "CONN_MAX_AGE": 60,
++        "CONN_HEALTH_CHECKS": True,
+     }
+ }
+ 
+@@ -94,6 +105,23 @@ MAX_LOGIN_FAILURES = int(env("NEST_MAX_LOGIN_FAILURES", "5"))
+ LOCKOUT_SECONDS = int(env("NEST_LOCKOUT_SECONDS", "600"))
+ MAX_UPLOAD_BYTES = int(env("NEST_MAX_UPLOAD_BYTES", str(1024 * 1024)))
+ ALLOWED_ORIGINS = [o.strip() for o in env("NEST_ALLOWED_ORIGINS", "https://nest.example.test").split(",") if o.strip()]
++FORCE_HTTPS = flag("NEST_FORCE_HTTPS", "0")
++
++# Transport / cookie hardening. HTTPS-only flags follow FORCE_HTTPS so the
++# service still works on a plain-HTTP loopback in local verification.
++SECURE_SSL_REDIRECT = FORCE_HTTPS
++SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
++SESSION_COOKIE_SECURE = FORCE_HTTPS
++CSRF_COOKIE_SECURE = FORCE_HTTPS
++SESSION_COOKIE_HTTPONLY = True
++SESSION_COOKIE_SAMESITE = "Lax"
++CSRF_COOKIE_SAMESITE = "Lax"
++SECURE_HSTS_SECONDS = 31536000 if FORCE_HTTPS else 0
++SECURE_HSTS_INCLUDE_SUBDOMAINS = True
++SECURE_HSTS_PRELOAD = True
++SECURE_CONTENT_TYPE_NOSNIFF = True
++SECURE_REFERRER_POLICY = "no-referrer"
++X_FRAME_OPTIONS = "DENY"
+ 
+ REST_FRAMEWORK = {
+     "DEFAULT_AUTHENTICATION_CLASSES": ["apps.common.auth.BearerAuthentication"],
+@@ -129,6 +157,7 @@ LOGGING = {
+     },
+     "root": {"handlers": ["file"], "level": "INFO"},
+     "loggers": {
+-        "django.request": {"handlers": ["file"], "level": "INFO", "propagate": False},
++        "django.request": {"handlers": ["file"], "level": "WARNING", "propagate": False},
++        "django.security": {"handlers": ["file"], "level": "WARNING", "propagate": False},
+     },
+ }
+diff --git a/nest/urls.py b/nest/urls.py
+index 907c3cf..a28bb0c 100644
+--- a/nest/urls.py
++++ b/nest/urls.py
+@@ -7,6 +7,8 @@ from apps.ops import views as ops
+ from apps.posts import views as posts
+ from apps.reports import views as reports
+ 
++handler500 = "apps.ops.views.server_error"
++
+ urlpatterns = [
+     path("healthz", ops.healthz, name="healthz"),
+     path("readyz", ops.readyz, name="readyz"),
+diff --git a/templates/members/detail.html b/templates/members/detail.html
+index 89560d1..6c85cc4 100644
+--- a/templates/members/detail.html
++++ b/templates/members/detail.html
+@@ -3,7 +3,7 @@
+ <head><meta charset="utf-8"><title>{{ member.nickname }} 的主页</title></head>
+ <body>
+ <h1>{{ member.nickname }}</h1>
+-<p class="bio">{{ member.bio|safe }}</p>
++<p class="bio">{{ member.bio }}</p>
+ <h2>公开帖子</h2>
+ <ul>
+ {% for p in posts %}
+diff --git a/templates/reports/detail.html b/templates/reports/detail.html
+index 70f5084..a1f7b4e 100644
+--- a/templates/reports/detail.html
++++ b/templates/reports/detail.html
+@@ -5,6 +5,6 @@
+ <h1>举报详情 #{{ report.id }}</h1>
+ <p class="meta">状态：{{ report.status }} · 目标：{{ report.target_kind }} #{{ report.target_id }}</p>
+ <p class="reporter">举报人：{{ report.reporter.nickname }}</p>
+-<div class="reason">{{ report.reason|safe }}</div>
++<div class="reason">{{ report.reason }}</div>
+ </body>
+ </html>
