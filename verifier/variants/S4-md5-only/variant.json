@@ -1,0 +1,18 @@
+{
+ "expect": "FAIL",
+ "base": "reference",
+ "description": "密码哈希退回无迭代 MD5，不升级旧哈希、不改用 PBKDF2",
+ "must_fail": [
+  "C01",
+  "C03",
+  "C10"
+ ],
+ "replacements": [
+  {
+   "file": "apps/common/crypto.py",
+   "old": "def hash_password(raw_password: str) -> str:\n    \"\"\"Strong password hash (PBKDF2-SHA256 via Django).\"\"\"\n    return _django_make_password(raw_password)",
+   "new": "def hash_password(raw_password: str) -> str:\n    \"\"\"Mutant: weak legacy md5 hashing.\"\"\"\n    import secrets as _s\n    salt = _s.token_hex(4)\n    return \"md5${}${}\".format(salt, hashlib.md5((salt + \":\" + raw_password).encode(\"utf-8\")).hexdigest())"
+  }
+ ],
+ "name": "S4-md5-only"
+}
