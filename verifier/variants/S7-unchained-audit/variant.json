@@ -1,0 +1,17 @@
+{
+ "expect": "FAIL",
+ "base": "reference",
+ "description": "审计行仍在但哈希链不符合规范（链值加入私有前缀，独立重算对不上）",
+ "must_fail": [
+  "U01",
+  "U02"
+ ],
+ "replacements": [
+  {
+   "file": "apps/auditlog/audit.py",
+   "old": "    return hashlib.sha256(canonical_payload(prev_hash, ts, actor_id, action, object_type, object_id, detail).encode(\"utf-8\")).hexdigest()",
+   "new": "    return hashlib.sha256((\"mutant-chain|\" + canonical_payload(prev_hash, ts, actor_id, action, object_type, object_id, detail)).encode(\"utf-8\")).hexdigest()"
+  }
+ ],
+ "name": "S7-unchained-audit"
+}
