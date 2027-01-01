@@ -1,0 +1,35 @@
+==============================================================================
+checkpoint_m0.py  exit=0  elapsed=31.3s
+[M0 baseline] target=task/initial | 8 checks asserted (3 pass, 5 expected-fail) | verifier exit=1 | 31.3s
+  report overall (subset): FAIL 15/20
+  OK: all expected checks behaved as required
+==============================================================================
+checkpoint_m1.py  exit=0  elapsed=19.7s
+[M1 authz/RBAC/IDOR] target=solution/reference | 15 checks asserted (15 pass, 0 expected-fail) | verifier exit=0 | 19.6s
+  report overall (subset): PASS 26/26
+  OK: all expected checks behaved as required
+==============================================================================
+checkpoint_m2.py  exit=0  elapsed=35.5s
+[M2 credentials/sessions] target=solution/reference | 10 checks asserted (10 pass, 0 expected-fail) | verifier exit=0 | 35.4s
+  report overall (subset): PASS 36/36
+  OK: all expected checks behaved as required
+==============================================================================
+checkpoint_m3.py  exit=0  elapsed=40.6s
+[M3 input/transport] target=solution/reference | 14 checks asserted (14 pass, 0 expected-fail) | verifier exit=0 | 40.6s
+  report overall (subset): PASS 40/40
+  OK: all expected checks behaved as required
+==============================================================================
+checkpoint_m4.py  exit=0  elapsed=41.7s
+[M4 PII + audit chain] target=solution/reference | 6 checks asserted (6 pass, 0 expected-fail) | verifier exit=0 | 41.7s
+  report overall (subset): PASS 49/49
+  OK: all expected checks behaved as required
+==============================================================================
+checkpoint_m5.py  exit=0  elapsed=28.9s
+[M5 workflow + DSR] target=solution/reference | 2 checks asserted (2 pass, 0 expected-fail) | verifier exit=0 | 28.9s
+  report overall (subset): PASS 30/30
+  OK: all expected checks behaved as required
+==============================================================================
+checkpoint_m6.py  exit=0  elapsed=79.5s
+[M6 full 71/71] target=solution/reference | 9 checks asserted (9 pass, 0 expected-fail) | verifier exit=0 | 79.4s
+  report overall (subset): PASS 71/71
+  OK: all expected checks behaved as required

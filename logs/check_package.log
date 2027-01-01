@@ -1,0 +1,7 @@
+[1/5 task] Harbor 任务说明、initial workspace、冻结契约测试: 30/30 checks OK
+[2/5 solution] 参考解、patch 可应用、solve.sh: 8/8 checks OK
+[3/5 verification] 独立 verifier 71 项、18/71 vs 71/71、判别度 S1-S9+ALT、变异 14、原始日志: 46/46 checks OK
+[4/5 harbor] task.toml/instruction/environment/solve/test、里程碑+检查点、时间戳/等待/token、试做、反作弊审计: 37/37 checks OK
+[5/5 provenance] LICENSE(MIT+AI)、SOURCES、THIRD-PARTY、UNIQUENESS、rubric、README、敏感信息扫描: 11/11 checks OK
+5/5 parts present (132/132 checks passed)
+manifest: ok (254 files, 0 missing, 0 extra, 0 mismatched)

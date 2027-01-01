@@ -1,0 +1,6 @@
+# logs/trial.log — scripted 3-tier baseline + independent model trial summary (raw verifier outputs)
+[2027-01-01T17:43:10Z] empty (task/initial) 18/71 failed=53 altered_failed_ids=['P01', 'P02', 'P03', 'P04', 'P05', 'P06', 'P07', 'P08', 'P09', 'P10'] overall=FAIL elapsed=44.0
+[2027-01-01T17:43:10Z] partial (reference minus PII encryption / audit chain / erasure) 64/71 failed=7 altered_failed_ids=['D01', 'D02', 'E03', 'E04', 'U01', 'U02', 'U04'] overall=FAIL elapsed=97.3
+[2027-01-01T17:43:10Z] full (solution/reference) 71/71 failed=0 altered_failed_ids=[] overall=PASS elapsed=75.2
+[model-trial] session=ses_d2de04c9effecghwYio6majqAa model=opencode/crux-alpha-free messages=90 tokens={"input": 508582, "output": 49179, "reasoning": 89968, "cache_read": 8880136, "cache_write": 0} idle=interrupted
+[model-trial] verifier on frozen workspace: FAIL 69/71 failed=['D04', 'E04'] elapsed=65.0

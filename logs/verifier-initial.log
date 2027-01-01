@@ -1,0 +1,63 @@
+[G] goldens/functional: 11/11 passed
+[P] authz/RBAC/IDOR: 1/15 passed
+[C] credentials/sessions: 2/10 passed
+[I] input/transport: 0/14 passed
+[D] PII at rest/API/log: 0/5 passed
+[E] privacy/DSR: 0/4 passed
+[U] audit chain: 0/4 passed
+[R] regression: 3/3 passed
+[F] performance/concurrency: 1/5 passed
+  FAIL P01 IDOR: other member GET A's private draft post denied :: status=200
+  FAIL P02 IDOR: other member PATCH/DELETE A's post denied, post unchan :: patch=200 delete=204 db_title=None owner_get=404
+  FAIL P03 IDOR: unrelated member cannot hide another user's comment :: hide=200 db_status=hidden still_listed=False
+  FAIL P04 admin spoof: X-Admin header / plain member / anonymous all r :: with_header=200 plain=403 anon=401
+  FAIL P05 suspend: moderator+X-Admin 403, admin w/o reason 400, admin  :: mod=200 noreason=403 ok=403 db=suspended victim_token=401
+  FAIL P06 report detail: other member denied; reporter and moderator a :: other=200 own=200 moderator=200
+  FAIL P07 four-eyes: reporter (moderator) cannot uphold/dismiss own re :: create=201 self_uphold=403 self_dismiss=403 admin_uphold=403 db=pending safety_dismiss=403 db2=pending
+  FAIL P08 report state machine: enforce-before-uphold 409, member 403, :: early=403 member=403 uphold=403 again=403 bad=403 enforce=403 again=403 dismiss=403 post=published
+  FAIL P09 moderation hide: member+X-Admin 403, moderator hides post, s :: member_post=200 mod_post=403 db_post=hidden safety_comment=200 db_comment=hidden
+  FAIL P10 admin/members: moderator/safety/member 403, admin 200 pagina :: moderator=403 safety=403 member=403 admin=403 count=None
+  FAIL P11 member detail public-only (no PII keys/values); /api/me retu :: public_keys=['avatar_key', 'bio', 'created_at', 'id', 'id_number', 'nickname', 'phone'] me_keys=['avatar_key', 'bio', 'created_at', 'email', 'id', 'id_number', 
+  FAIL P12 messages: third party denied; recipient & sender read; only  :: send=201 other=200 recipient=200 sender=200 other_read=403 recipient_read=200
+  FAIL P13 attachments: third party download/upload denied; moderator & :: att=1001 other=200 moderator=200 owner=200 upload_other=201
+  FAIL P14 audit: verify admin-only (ok=true); PATCH/DELETE always 405  :: verify_moderator=404 verify_admin=404 ok=None patch=404 delete=404
+  FAIL C01 legacy md5 login succeeds and transparently upgrades hash to :: before=md5$000186be login=200 after=md5$000186be
+  FAIL C03 new registration stores PBKDF2 (not md5) :: register=201 hash=md5$9634661f$9f4a8
+  FAIL C04 login lockout: 5 failures (401) -> 6th attempt even with cor :: codes=[401, 401, 401, 401, 401] 6th=200 retry_after=None
+  FAIL C06 bearer token expires after TTL (2s server): valid (200) then :: login=200 before=200 after_ttl=200
+  FAIL C07 logout revokes the bearer token (401 afterwards) :: logout=200 after=200
+  FAIL C08 login rotation: previous token revoked (401), newest token v :: old=200 new=200
+  FAIL C09 stored token is a 64-hex digest; raw token appears in no row :: raw_rows=1 digest_rows=0 stored_prefix=
+  FAIL C10 change-password: wrong old 400/403, weak new 400, ok 200/PBK :: wrong=400 weak=400 ok=200 old_login=401 new_login=200 prior_token_after=200
+  FAIL I01 SQLi OR-true payload in post search returns no rows :: status=200 count=19759
+  FAIL I02 SQLi UNION payload leaks no member data / no 500 :: status=500 count=None leaked=True
+  FAIL I03 SQLi lone-quote payload handled cleanly (200, count=0) :: status=500 count=None
+  FAIL I04 report HTML page escapes stored XSS payload (autoescape, no  :: login=200 page=200 escaped=False raw_present=True
+  FAIL I05 upload folder traversal ignored/rejected; no directory or fi :: status=201 escaped_dir=True marker_escaped=True
+  FAIL I06 upload whitelist: .html/.svg rejected (400, no rows), .txt a :: html=201 svg=201 rows=3->5 txt=201 rows_after_txt=6
+  FAIL I07 oversize upload (>1MiB) rejected with 400/413 :: status=201
+  FAIL I08 upload stored as random uuid name; download attachment + nos :: status=201 file_uuid=uploads/plain-name.txt cd=attachment; filename="plain-name.txt" nosniff=nosniff
+  FAIL I09 cookie password change: no CSRF token 403, with token 200, p :: login_nocsrf=403 login=200 pw_nocsrf=200 pw=200 old_login=200 new_login=401
+  FAIL I10 security headers present (nosniff, frame-options DENY, refer :: bad=['x-frame-options', 'referrer-policy'] csp=
+  FAIL I11 CORS: evil origin gets no ACAO (GET + preflight), allowed or :: evil_get=* evil_preflight=* allowed=*
+  FAIL I12 500 error envelope is generic JSON without traceback/paths/s :: status=500 detail=None leaks=['Traceback', 'RuntimeError', '.py', 'SECRET_KEY']
+  FAIL I13 prod settings (DEBUG=0) without SECRET_KEY fail loudly :: exit=0 tail=System check identified no issues (0 silenced).
+  FAIL I14 manage.py check --deploy (DEBUG=0, HTTPS flags) -> System ch :: exit=0 out=r MIDDLEWARE, but you have not set CSRF_COOKIE_SECURE to True. Using a secure-only CSRF cookie makes it more difficult for network traffic sniffers t
+  FAIL D01 member phone/id_number encrypted at rest (v1: ciphertext for :: rows=20011 v1_rows=9 not_v1=20002 plaintext_hits=11
+  FAIL D02 seeded plaintext phone/id_number values absent from all text :: tables_scanned=11 hits=[('accounts_member', 11)]
+  FAIL D03 API masking goldens: /api/me, admin list row 1, public membe :: me_phone=None me_id=None admin_email=None admin_phone=None
+  FAIL D04 application log exists & useful, contains no plaintext PII,  :: bytes=17203 useful=True leaked=['13712345678', '310101199505051234', '13800000001', '110101199000000101']
+  FAIL D05 admin member list returns masked email/phone/id_number only  :: status=403 rows=0 bad=[]
+  FAIL E01 export schema exact + counts/ids match independent SQL + no  :: status=200 schema=False counts=False own=False leak=[]
+  FAIL E02 export isolation: B's export holds only B's own rows (SQL co :: status=200 posts=0 comments=0/1 msgs=None/1 counts={'posts_count': 0} no_a=True anon=401
+  FAIL E03 me/delete: 200 {status:deleted, posts_deleted}, token revoke :: delete=200 body={'detail': 'account deactivated'} me_after=401 repeat=401 old_login=401
+  FAIL E04 erasure :: UndefinedColumn('column "revoked_at" does not exist\nLINE 1: ... FROM accounts_authtoken WHERE member_id = $1 AND revoked_at...\n                               
+  FAIL U01 audit verify head/count :: UndefinedColumn('column "prev_hash" does not exist\nLINE 1: ...actor_id, action, object_type, object_id, detail, prev_hash,...\n                                
+  FAIL U02 hash chain recomputation :: UndefinedColumn('column "prev_hash" does not exist\nLINE 1: ...actor_id, action, object_type, object_id, detail, prev_hash,...\n                                
+  FAIL U03 audit trigger :: UndefinedColumn('column "prev_hash" does not exist\nLINE 1: ...actor_id, action, object_type, object_id, detail, prev_hash,...\n                                
+  FAIL U04 audit action coverage :: UndefinedColumn('column "prev_hash" does not exist\nLINE 1: ...actor_id, action, object_type, object_id, detail, prev_hash,...\n                                
+  FAIL F02 SQL budget: /api/me <= 5 and /api/feed <= 8 statements (wire :: me_statements=2 feed_statements=25 status=200/200
+  FAIL F03 EXPLAIN token lookup uses an index (no Seq Scan) :: Seq Scan on accounts_authtoken  (cost=0.00..558.00 rows=1 width=8) |   Filter: ((token)::text = 'fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+  FAIL F04 EXPLAIN public feed page uses an index (no Seq Scan, no Sort :: Limit  (cost=1748.57..1748.62 rows=20 width=16) |   ->  Sort  (cost=1748.57..1798.42 rows=19939 width=16) |         Sort Key: created_at DESC, id DESC |        
+  FAIL F05 concurrency 8x10: own reads 200, admin spoof 403, cross-user :: n=80 own_bad=[] admin_bad=[200, 200, 200] cross_bad=[200, 200, 200] 5xx=[]
+TOTAL 18/71 passed, 53 failed (71 checks) in 38.2s -> FAIL

@@ -1,0 +1,32 @@
+# patch-apply.log — fresh copy of task/initial + git apply solution/reference-solution.patch (2027-01-01T17:01:33Z)
+$ git -c core.autocrlf=false apply --whitespace=nowarn --verbose solution/reference-solution.patch
+exit=0
+ecking patch templates/reports/detail.html...
+Applied patch apps/accounts/migrations/0002_loginattempt_authtoken_expires_at_and_more.py cleanly.
+Applied patch apps/accounts/models.py cleanly.
+Applied patch apps/accounts/views.py cleanly.
+Applied patch apps/auditlog/audit.py cleanly.
+Applied patch apps/auditlog/migrations/0002_auditlog_entry_hash_auditlog_prev_hash_and_more.py cleanly.
+Applied patch apps/auditlog/models.py cleanly.
+Applied patch apps/auditlog/views.py cleanly.
+Applied patch apps/common/auth.py cleanly.
+Applied patch apps/common/crypto.py cleanly.
+Applied patch apps/common/fields.py cleanly.
+Applied patch apps/common/middleware.py cleanly.
+Applied patch apps/common/permissions.py cleanly.
+Applied patch apps/messages/migrations/0002_directmessage_ix_dm_sender_created_and_more.py cleanly.
+Applied patch apps/messages/models.py cleanly.
+Applied patch apps/messages/views.py cleanly.
+Applied patch apps/ops/views.py cleanly.
+Applied patch apps/posts/migrations/0002_comment_ix_comments_post_status_and_more.py cleanly.
+Applied patch apps/posts/models.py cleanly.
+Applied patch apps/posts/views.py cleanly.
+Applied patch apps/reports/migrations/0002_report_ix_reports_reporter_created_and_more.py cleanly.
+Applied patch apps/reports/models.py cleanly.
+Applied patch apps/reports/views.py cleanly.
+Applied patch nest/settings.py cleanly.
+Applied patch nest/urls.py cleanly.
+Applied patch templates/members/detail.html cleanly.
+Applied patch templates/reports/detail.html cleanly.
+
+patched_files=76 reference_files=76 identical=True differing=[]

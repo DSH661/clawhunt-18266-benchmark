@@ -1,0 +1,13 @@
+model-trial verifier run on frozen workspace (trial/model-trial/workspace-final)
+[G] goldens/functional: 11/11 passed
+[P] authz/RBAC/IDOR: 15/15 passed
+[C] credentials/sessions: 10/10 passed
+[I] input/transport: 14/14 passed
+[D] PII at rest/API/log: 4/5 passed
+[E] privacy/DSR: 3/4 passed
+[U] audit chain: 4/4 passed
+[R] regression: 3/3 passed
+[F] performance/concurrency: 5/5 passed
+  FAIL D04 application log exists & useful, contains no plaintext PII,  :: bytes=17855 useful=False leaked=[]
+  FAIL E04 erasure :: UndefinedColumn('column "revoked_at" does not exist\nLINE 1: ... FROM accounts_authtoken WHERE member_id = $1 AND revoked_at...\n                               
+TOTAL 69/71 passed, 2 failed (71 checks) in 65.0s -> FAIL

@@ -1,0 +1,12 @@
+bench target: solution/reference (native PostgreSQL 16.10, runserver 127.0.0.1:49924)
+database: nest_18266_ref (seed=20260101, 20000 members / 24000 posts / 48000 comments / 40000 follows / 6000 reports / 30000 messages)
+token: authenticated as user00001@example.test (member 5)
+$ python scripts/bench.py --path /api/me --samples 60
+  samples=60 p50_ms=62.3 p95_ms=73.9 max_ms=76.1 codes=[200]
+$ python scripts/bench.py --path /api/feed --samples 40
+  samples=40 p50_ms=76.9 p95_ms=81.5 max_ms=84.6 codes=[200]
+$ python scripts/bench.py --path /api/posts --samples 40
+  samples=40 p50_ms=77.1 p95_ms=84.7 max_ms=117.4 codes=[200]
+$ python scripts/bench.py --path /api/posts/search?q=test --samples 30
+  samples=30 p50_ms=76.2 p95_ms=81.7 max_ms=92.4 codes=[200]
+verifier F01 reference: p95 <= 400 ms over 25 samples (see verifier/report.json F01 detail)

@@ -1,0 +1,26 @@
+# legacy-tests.log — raw output (task/initial workspace, fresh DB nest_18266_log, 2027-01-01T16:59:01Z)
+$ python -X utf8 manage.py migrate --noinput   (exit=0)
+Operations to perform:
+  Apply all migrations: accounts, auditlog, contenttypes, messages, posts, reports, sessions
+Running migrations:
+  Applying accounts.0001_initial... OK
+  Applying auditlog.0001_initial... OK
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying messages.0001_initial... OK
+  Applying posts.0001_initial... OK
+  Applying reports.0001_initial... OK
+  Applying sessions.0001_initial... OK
+$ python -X utf8 scripts/seed.py   (exit=0)
+seed done in 5.47s: {'members': 20000, 'posts': 24000, 'comments': 48000, 'follows': 40000, 'reports': 6000, 'attachments': 1000, 'messages': 30000, 'auth_tokens': 20000, 'audit_logs': 0}
+$ python -X utf8 manage.py test tests.legacy -v 1   (exit=0)
+Found 22 test(s).
+System check identified no issues (0 silenced).
+Creating test database for alias 'default'...
+
+......................
+----------------------------------------------------------------------
+Ran 22 tests in 0.235s
+
+OK
+Destroying test database for alias 'default'...

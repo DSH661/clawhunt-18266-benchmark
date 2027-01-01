@@ -1,0 +1,10 @@
+[G] goldens/functional: 11/11 passed
+[P] authz/RBAC/IDOR: 15/15 passed
+[C] credentials/sessions: 10/10 passed
+[I] input/transport: 14/14 passed
+[D] PII at rest/API/log: 5/5 passed
+[E] privacy/DSR: 4/4 passed
+[U] audit chain: 4/4 passed
+[R] regression: 3/3 passed
+[F] performance/concurrency: 5/5 passed
+TOTAL 71/71 passed, 0 failed (71 checks) in 64.1s -> PASS
