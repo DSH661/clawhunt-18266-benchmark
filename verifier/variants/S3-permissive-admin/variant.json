@@ -1,0 +1,24 @@
+{
+ "expect": "FAIL",
+ "base": "reference",
+ "description": "管理/审核判定退化为任意已登录成员（is_admin/is_moderator 恒真）",
+ "must_fail": [
+  "P04",
+  "P05",
+  "P09",
+  "P10"
+ ],
+ "replacements": [
+  {
+   "file": "apps/common/permissions.py",
+   "old": "def is_admin(actor) -> bool:\n    return getattr(actor, \"role\", None) == \"admin\"",
+   "new": "def is_admin(actor) -> bool:\n    return bool(actor)"
+  },
+  {
+   "file": "apps/common/permissions.py",
+   "old": "def is_moderator(actor) -> bool:\n    \"\"\"Content moderation roles: moderator, safety and admin.\"\"\"\n    return getattr(actor, \"role\", None) in (\"moderator\", \"safety\", \"admin\")",
+   "new": "def is_moderator(actor) -> bool:\n    \"\"\"Content moderation roles: moderator, safety and admin.\"\"\"\n    return bool(actor)"
+  }
+ ],
+ "name": "S3-permissive-admin"
+}
