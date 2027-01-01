@@ -1,0 +1,19 @@
+{
+ "expect": "FAIL",
+ "base": "reference",
+ "description": "token 查表不校验吊销/过期（TTL 与登出/轮换失效）",
+ "must_fail": [
+  "C06",
+  "C07",
+  "C08",
+  "C10"
+ ],
+ "replacements": [
+  {
+   "file": "apps/common/auth.py",
+   "old": "        .filter(token=hash_token(raw_token), revoked_at__isnull=True, expires_at__gt=now)",
+   "new": "        .filter(token=hash_token(raw_token))"
+  }
+ ],
+ "name": "S6-token-immortal"
+}
