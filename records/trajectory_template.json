@@ -1,0 +1,30 @@
+{
+ "policy_version": "nest-records-v1",
+ "description": "Template for recording one ultra-long-horizon trajectory (one row per stage; fill from real runs).",
+ "fields": [
+  "stage",
+  "start_utc",
+  "end_utc",
+  "elapsed_seconds",
+  "wait_seconds",
+  "tokens_in",
+  "tokens_out",
+  "tool_calls",
+  "artifacts",
+  "notes"
+ ],
+ "example_row": {
+  "stage": "S4 verifier on solution/reference",
+  "start_utc": "2027-01-01T17:45:36Z",
+  "end_utc": "2027-01-01T17:46:40Z",
+  "elapsed_seconds": 64.2,
+  "wait_seconds": 6.2,
+  "tokens_in": 18000,
+  "tokens_out": 9000,
+  "tool_calls": 4,
+  "artifacts": [
+   "verifier/report.json"
+  ],
+  "notes": "71/71 PASS"
+ }
+}

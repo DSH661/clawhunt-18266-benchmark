@@ -1,0 +1,196 @@
+{
+ "policy_version": "nest-records-v1",
+ "generated_at_utc": "2027-01-01T17:54:48Z",
+ "note": "All timestamps UTC. Stage boundaries are derived from real artifact mtimes and measured elapsed_seconds of verifier reports; waits are the verifier's intentional sleeps (lockout-expiry check 3.6s in C05 + 2-token-TTL check 2.6s in C06 = 6.2s per full run; milestone/clean-repro runs use verifier subsets). No shared build/pg.lock was held by this worker: the shared 54329 lock was occupied by other orders' workers, so all #18266 verifier runs used the separate PostgreSQL 16.10 instance on 127.0.0.1:54330 (NEST_PG_PORT=54330).",
+ "stages": [
+  {
+   "stage": "S0 handoff & state audit (read COMMON/HANDOFF/problem/STATE/pkg)",
+   "start_utc": "2027-01-01T15:56:00Z",
+   "end_utc": "2027-01-01T15:57:52Z",
+   "elapsed_seconds": 112.3,
+   "wait_seconds": 0,
+   "artifacts": [
+    "STATE.md"
+   ],
+   "note": "previous worker interrupted 22:39 local (14:39Z)"
+  },
+  {
+   "stage": "S1 initial workspace: Nest seed/templates/legacy tests/migrations (migrate+seed 5.3s+22 tests OK)",
+   "start_utc": "2027-01-01T15:57:52Z",
+   "end_utc": "2027-01-01T16:08:08Z",
+   "elapsed_seconds": 616.3,
+   "wait_seconds": 0,
+   "artifacts": [
+    "task/initial/scripts/seed.py",
+    "task/initial/tests/legacy/test_contracts.py",
+    "task/initial/templates/*"
+   ],
+   "note": "native PostgreSQL 16.10 + Python 3.12 venv"
+  },
+  {
+   "stage": "S2 reference workspace: posts/reports/messages hardened views+models, 5x 0002 migrations (PII encrypt, audit chain+trigger, indexes), 22 tests OK",
+   "start_utc": "2027-01-01T16:08:08Z",
+   "end_utc": "2027-01-01T17:01:33Z",
+   "elapsed_seconds": 3204.5,
+   "wait_seconds": 0,
+   "artifacts": [
+    "solution/reference/*",
+    "solution/reference-solution.patch"
+   ],
+   "note": "reference migrate+seed 6.0s; legacy tests 10.4s"
+  },
+  {
+   "stage": "S3 verifier rewrite for Nest (9 check modules, common/actors, PG wire-protocol SQL counter, goldens, 10 variants, mutation tool)",
+   "start_utc": "2027-01-01T17:01:33Z",
+   "end_utc": "2027-01-01T17:45:36Z",
+   "elapsed_seconds": 2643.6,
+   "wait_seconds": 0,
+   "artifacts": [
+    "verifier/*.py",
+    "verifier/goldens.json",
+    "verifier/variants/*",
+    "tools/mutate_tests.py"
+   ],
+   "note": "TASK/instruction/design/docs drafted during this stage"
+  },
+  {
+   "stage": "S4 verifier on solution/reference (71 checks)",
+   "start_utc": "2027-01-01T17:45:36Z",
+   "end_utc": "2027-01-01T17:46:40Z",
+   "elapsed_seconds": 64.2,
+   "wait_seconds": 6.2,
+   "artifacts": [
+    "verifier/report.json"
+   ],
+   "note": "C05 lockout wait 3.6s + C06 TTL wait 2.6s inside verifier"
+  },
+  {
+   "stage": "S5 verifier on task/initial (18/71 FAIL)",
+   "start_utc": "2027-01-01T17:46:39Z",
+   "end_utc": "2027-01-01T17:47:18Z",
+   "elapsed_seconds": 38.2,
+   "wait_seconds": 6.2,
+   "artifacts": [
+    "verifier/initial-report.json"
+   ],
+   "note": "same waits"
+  },
+  {
+   "stage": "S6 ALT second correct implementation variant (71/71 PASS)",
+   "start_utc": "2027-01-01T17:47:21Z",
+   "end_utc": "2027-01-01T17:47:21Z",
+   "elapsed_seconds": 0.0,
+   "wait_seconds": 6.2,
+   "artifacts": [
+    "tmp/disc_alt.json"
+   ],
+   "note": "run alone before parallel jobs"
+  },
+  {
+   "stage": "S7 discrimination S1-S9 + mutation M01-M14 (parallel background jobs, 2 x PG db each time)",
+   "start_utc": "2027-01-01T16:38:04Z",
+   "end_utc": "2027-01-01T16:57:13Z",
+   "elapsed_seconds": 1149.0,
+   "wait_seconds": 148.8,
+   "artifacts": [
+    "verifier/discrimination-report.json",
+    "verifier/mutation-report.json",
+    "logs/discrimination.log",
+    "logs/mutation.log"
+   ],
+   "note": "10 variants + 14 mutants = 24 verifier runs; waits = 24 x 6.2s"
+  },
+  {
+   "stage": "S8 partial trial baseline (reference minus PII encryption / audit chain / erasure)",
+   "start_utc": "2027-01-01T16:40:34Z",
+   "end_utc": "2027-01-01T16:42:11Z",
+   "elapsed_seconds": 97.3,
+   "wait_seconds": 6.2,
+   "artifacts": [
+    "tmp/partial-report.json"
+   ],
+   "note": "64/71 FAIL (D01,D02,E03,E04,U01,U02,U04)"
+  },
+  {
+   "stage": "S9 raw logs: reference/initial re-captured, legacy tests, patch-apply, bench",
+   "start_utc": "2027-01-01T16:57:13Z",
+   "end_utc": "2027-01-01T17:47:19Z",
+   "elapsed_seconds": 3005.9,
+   "wait_seconds": 6.2,
+   "artifacts": [
+    "logs/verifier-reference.log",
+    "logs/verifier-initial.log",
+    "logs/legacy-tests.log",
+    "logs/patch-apply.log",
+    "logs/bench.log"
+   ],
+   "note": ""
+  },
+  {
+   "stage": "S10 milestone checkpoints M0-M6 (7 checkpoint scripts, real verifier subsets)",
+   "start_utc": "2027-01-01T17:10:21Z",
+   "end_utc": "2027-01-01T17:11:21Z",
+   "elapsed_seconds": 60.0,
+   "wait_seconds": 43.4,
+   "artifacts": [
+    "logs/milestones.log"
+   ],
+   "note": ""
+  },
+  {
+   "stage": "S11 independent model trial (isolated sandbox) + frozen-workspace verification",
+   "start_utc": "2027-01-01T17:11:21Z",
+   "end_utc": "2027-01-01T17:42:18Z",
+   "elapsed_seconds": 1857.2,
+   "wait_seconds": 0,
+   "artifacts": [
+    "trial/model-trial/verifier-report.json",
+    "logs/model-trial-verifier.log"
+   ],
+   "note": ""
+  },
+  {
+   "stage": "S12 audit + trial + rubric/records docs, TASK/README/instruction/BENCHMARKS",
+   "start_utc": "2027-01-01T17:42:18Z",
+   "end_utc": "2027-01-01T17:54:48Z",
+   "elapsed_seconds": 750.4,
+   "wait_seconds": 0,
+   "artifacts": [
+    "audit/anti_cheat_checks.json",
+    "trial/trial.json",
+    "rubric.json",
+    "solution/BENCHMARKS.md"
+   ],
+   "note": ""
+  },
+  {
+   "stage": "S13 check_package + manifest fixed point",
+   "start_utc": "2027-01-01T17:50:32Z",
+   "end_utc": "2027-01-01T17:51:32Z",
+   "elapsed_seconds": 60.0,
+   "wait_seconds": 0,
+   "artifacts": [
+    "logs/check_package.log",
+    "package-report.json",
+    "MANIFEST.sha256"
+   ],
+   "note": ""
+  },
+  {
+   "stage": "S14 clean-room reproduction (fresh copy: manifest, patch apply, legacy tests, initial 18/71, reference 71/71)",
+   "start_utc": "2027-01-01T17:50:19Z",
+   "end_utc": "2027-01-01T17:51:19Z",
+   "elapsed_seconds": 60.0,
+   "wait_seconds": 12.4,
+   "artifacts": [
+    "logs/clean-repro.log"
+   ],
+   "note": ""
+  }
+ ],
+ "totals": {
+  "stages": 15,
+  "elapsed_seconds": 13718.9,
+  "wait_seconds": 235.6
+ }
+}
