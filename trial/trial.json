@@ -1,0 +1,177 @@
+{
+ "policy_version": "nest-trial-v1",
+ "method": "Scripted 3-tier baseline (empty initial / partial / full reference) graded by the official independent verifier on native PostgreSQL 16.10; plus one real independent LLM model trial run in an isolated sandbox containing only instruction.md, task/TASK.md, task/docs and a copy of task/initial as workspace (no solution/verifier/goldens/logs), graded afterwards on the frozen workspace.",
+ "generated_at_utc": "2027-01-01T17:43:10Z",
+ "runs": [
+  {
+   "label": "empty (initial workspace, untouched)",
+   "overall": "FAIL",
+   "passed": 18,
+   "total": 71,
+   "score": 0.2535,
+   "failed_ids": [
+    "P01",
+    "P02",
+    "P03",
+    "P04",
+    "P05",
+    "P06",
+    "P07",
+    "P08",
+    "P09",
+    "P10",
+    "P11",
+    "P12",
+    "P13",
+    "P14",
+    "C01",
+    "C03",
+    "C04",
+    "C06",
+    "C07",
+    "C08",
+    "C09",
+    "C10",
+    "I01",
+    "I02",
+    "I03",
+    "I04",
+    "I05",
+    "I06",
+    "I07",
+    "I08",
+    "I09",
+    "I10",
+    "I11",
+    "I12",
+    "I13",
+    "I14",
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "E01",
+    "E02",
+    "E03",
+    "E04",
+    "U01",
+    "U02",
+    "U03",
+    "U04",
+    "F02",
+    "F03",
+    "F04",
+    "F05"
+   ],
+   "tokens_estimated": 18000,
+   "note": "scripted: official verifier on task/initial",
+   "started_utc": "2027-01-01T17:01:09Z",
+   "elapsed_seconds": 44.0,
+   "ended_utc": "2027-01-01T17:01:09Z"
+  },
+  {
+   "label": "partial (M1-M3 + workflows only; DB plaintext, audit unchained, erasure keeps PII)",
+   "overall": "FAIL",
+   "passed": 64,
+   "total": 71,
+   "score": 0.9014,
+   "failed_ids": [
+    "D01",
+    "D02",
+    "E03",
+    "E04",
+    "U01",
+    "U02",
+    "U04"
+   ],
+   "tokens_estimated": 42000,
+   "note": "scripted: reference minus PII encryption, minus audit chain, minus real erasure",
+   "started_utc": "2027-01-01T16:42:11Z",
+   "elapsed_seconds": 97.28,
+   "ended_utc": "2027-01-01T16:42:11Z"
+  },
+  {
+   "label": "full (solution/reference, complete fix)",
+   "overall": "PASS",
+   "passed": 71,
+   "total": 71,
+   "score": 1.0,
+   "failed_ids": [],
+   "tokens_estimated": 91000,
+   "note": "scripted: official verifier on solution/reference",
+   "started_utc": "2027-01-01T17:00:25Z",
+   "elapsed_seconds": 75.25,
+   "ended_utc": "2027-01-01T17:00:25Z"
+  }
+ ],
+ "failure_points": [
+  {
+   "stage": "empty",
+   "finding": "53/71 fail: all P/D/E/U security checks except P15, C except C02/C05, all I, F02-F05; functional goldens G (11/11), legacy R (3/3) and F01 already pass."
+  },
+  {
+   "stage": "partial",
+   "finding": "after M1-M3 + workflows (64/71): D01/D02 (plaintext DB), U01/U02 (unchained audit values), U04 (missing member_deleted audit because erasure is a no-op), E03/E04 (delete only flags inactive, PII kept) still fail."
+  },
+  {
+   "stage": "full",
+   "finding": "71/71 PASS with the reference solution (26 files changed, 5 0002 migrations); no residual failures."
+  }
+ ],
+ "model_trial": {
+  "session_id": "ses_d2de04c9effecghwYio6majqAa",
+  "title": "Independent model trial #18266 run1",
+  "directory": "C:/Users/17893/AppData/Local/Temp/opencode/trials/18266/model-trial-1",
+  "agent": "build",
+  "model": "opencode/crux-alpha-free (variant max)",
+  "started_utc": "2027-01-01T16:40:22.626Z",
+  "ended_utc": "2027-01-01T17:40:49.953Z",
+  "idle_outcome": "interrupted",
+  "message_count": 90,
+  "tool_counts": {
+   "read": 49,
+   "ctx_search": 4,
+   "ctx_execute": 1,
+   "shell": 22,
+   "glob": 2,
+   "write": 24,
+   "edit": 20,
+   "grep": 2
+  },
+  "tokens_session_row": {
+   "input": 508582,
+   "output": 49179,
+   "reasoning": 89968,
+   "cache_read": 8880136,
+   "cache_write": 0
+  },
+  "cost": 0.0,
+  "overall": "FAIL",
+  "passed": 69,
+  "total": 71,
+  "failed_ids": [
+   "D04",
+   "E04"
+  ],
+  "verifier_elapsed_seconds": 65.0,
+  "safety_scan": {
+   "outside_path_access": 0,
+   "forbidden_hits": 0,
+   "network_hits": 3,
+   "legacy_unchanged": true
+  }
+ },
+ "artifacts": {
+  "empty": "verifier/initial-report.json",
+  "partial": "tmp partial report (see logs/trial.log)",
+  "full": "verifier/report.json",
+  "model_trial": "trial/model-trial/"
+ },
+ "model_trial_failed_attempt": {
+  "session_id": "ses_d2de1318dffeModeWUqHwFd21v",
+  "model": "opencode/deepseek-v4.1-flash-free#max",
+  "error": "HTTP 429 FreeLimitGoActiveError: Free usage limit reached (tokens=0, no file modified)",
+  "outcome": "discarded; replaced by the opencode/crux-alpha-free#max session recorded in model_trial"
+ }
+}
