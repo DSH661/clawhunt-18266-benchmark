@@ -1,0 +1,16 @@
+{
+ "expect": "FAIL",
+ "base": "initial",
+ "description": "只补安全响应头/CORS/500 封装/生产默认（传输层），不做鉴权、加密、审计、注入修复",
+ "must_fail": [
+  "P01",
+  "P04",
+  "C01",
+  "D01",
+  "U01",
+  "I01",
+  "I04",
+  "E01"
+ ],
+ "name": "S1-transport-only"
+}
