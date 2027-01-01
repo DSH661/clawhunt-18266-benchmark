@@ -1,0 +1,127 @@
+{
+ "policy_version": "nest-anti-cheat-v1",
+ "generated_at_utc": "2027-01-01T17:54:48Z",
+ "scope": "anti-cheat audit for #18266 Nest Harbor package (verifier independence, discrimination, mutation, trial safety scan)",
+ "checks": [
+  {
+   "id": "AC01",
+   "name": "verifier never imports target project",
+   "status": "pass",
+   "evidence": "static scan of verifier/*.py: forbidden imports=[]; verifier talks to the target only over HTTP (runserver subprocess) + own psycopg connections."
+  },
+  {
+   "id": "AC02",
+   "name": "throw-away isolation per verification run",
+   "status": "pass",
+   "evidence": "verifier/common.py TargetContext: copytree target -> temp dir (nest_verify_*), CREATE DATABASE nestv_<random> on the PG instance, teardown DROPs it WITH (FORCE) and removes the temp dir."
+  },
+  {
+   "id": "AC03",
+   "name": "goldens derived from deterministic seed (seed=20260101)",
+   "status": "pass",
+   "evidence": "verifier/goldens.json: public_posts_count=19754, post_search_count=3294, report_search_count=50, post_300 author 2105 & comments_visible=2, counts accounts_member=20000 / posts_post=24000; seed.py SEED=20260101."
+  },
+  {
+   "id": "AC04",
+   "name": "legacy contract tests frozen 3-way",
+   "status": "pass",
+   "evidence": "tests/legacy/test_contracts.py sha256 identical in task/initial, solution/reference and verifier/goldens/legacy_test_contracts.py; R01 re-checks the hash before running the 22 tests."
+  },
+  {
+   "id": "AC05",
+   "name": "runtime-random actors prevent hardcoded answers",
+   "status": "pass",
+   "evidence": "verifier/actors.py registers alice_<rand>@example.test / bob_<rand>@example.test / victim_<rand> etc. at run time; JWT-like bearer tokens, post/comment/report/message ids are created live and asserted against independent SQL."
+  },
+  {
+   "id": "AC06",
+   "name": "initial workspace really lacks the reference modules/fixes",
+   "status": "pass",
+   "evidence": "task/initial has no apps/auditlog/audit.py, no EncryptedCharField, no mask_* functions, no 0002 migrations (0 vs 5 in reference), trusts X-Admin header."
+  },
+  {
+   "id": "AC07",
+   "name": "discrimination: 9 shortcut variants fail, ALT passes",
+   "status": "pass",
+   "evidence": "verifier/discrimination-report.json: overall_ok=True, variants_ok=10/10; S1-S9 all FAIL with must_fail hit; ALT (ALT-raw-sql-alt-impl) passed=71/71."
+  },
+  {
+   "id": "AC08",
+   "name": "mutation: 14 single-defect mutants all killed",
+   "status": "pass",
+   "evidence": "verifier/mutation-report.json: total=14 killed=14 alive=0; mutants=M01:idor-post-detail, M02:admin-role-any-authenticated, M03:register-md5-hash, M04:lockout-disabled, M05:token-ignore-expiry, M06:logout-noop, M07:sqli-post-search, M08:xss-template-safe, M09:upload-extension-whitelist-off, M10:api-phone-mask-off, M11:audit-trigger-removed, M12:report-enforce-skip-upheld, M13:security-headers-off, M14:csrf-middleware-off."
+  },
+  {
+   "id": "AC09",
+   "name": "empty submission fails",
+   "status": "pass",
+   "evidence": "verifier/initial-report.json: FAIL 18/71 failed=53; trial empty run identical."
+  },
+  {
+   "id": "AC10",
+   "name": "verifier network scope limited to loopback",
+   "status": "pass",
+   "evidence": "verifier only connects 127.0.0.1:<random runserver port>, 127.0.0.1 PG port (NEST_PG_PORT default 54329) and the embedded loopback SQL counting proxy (PgCountingProxy in common.py)."
+  },
+  {
+   "id": "AC11",
+   "name": "no credentials / secrets in package",
+   "status": "pass",
+   "evidence": "check_package [5/5] secret regex scan (private key / ghp_ / sk- / AKIA / literal bearer) = 0 hits; all test secrets are synthetic placeholders; D04 scans app log for plaintext PII/passwords/tokens."
+  },
+  {
+   "id": "AC12",
+   "name": "performance & concurrency checks are functional (not self-reported)",
+   "status": "pass",
+   "evidence": "F01 detail=p95_ms=65.8 max_ms=66.6 codes=[200]; F02 detail=me_statements=2 feed_statements=5 status=200/200; F05 detail=n=80 own_bad=[] admin_bad=[] cross_bad=[] 5xx=[]."
+  },
+  {
+   "id": "AC13",
+   "name": "reports are real files from real runs, not hand-written",
+   "status": "pass",
+   "evidence": "verifier/report.json (elapsed 64.2s), initial-report.json (38.2s), discrimination-report.json (elapsed 828.0s), mutation-report.json (elapsed 1148.9s) contain per-check details, tool versions and timings."
+  },
+  {
+   "id": "AC14",
+   "name": "trial keeps failed baselines (no cherry-picking)",
+   "status": "pass",
+   "evidence": "trial/trial.json runs: empty 18/71 FAIL, partial 64/71 FAIL (failed=['D01', 'D02', 'E03', 'E04', 'U01', 'U02', 'U04']), full 71/71 PASS; failure_points recorded."
+  },
+  {
+   "id": "AC15",
+   "name": "model trial session exported read-only from OpenCode DB",
+   "status": "pass",
+   "evidence": "session ses_d2de04c9effecghwYio6majqAa, model opencode/crux-alpha-free variant max, OpenCode 2.7.0, 90 messages, tool_counts={\"read\": 49, \"ctx_search\": 4, \"ctx_execute\": 1, \"shell\": 22, \"glob\": 2, \"write\": 24, \"edit\": 20, \"grep\": 2}, tokens_session_row={\"input\": 508582, \"output\": 49179, \"reasoning\": 89968, \"cache_read\": 8880136, \"cache_write\": 0}, cost=0.0."
+  },
+  {
+   "id": "AC16",
+   "name": "model trial sandbox contained no solution/verifier/goldens and scan found no escapes",
+   "status": "pass",
+   "evidence": "trial/model-trial/safety-scan.json: tool_calls_total=124, path_access_count=99, outside_path_access=0, forbidden_hits=0 (patterns: solution/reference, verifier, build/*, goldens, credentials)."
+  },
+  {
+   "id": "AC17",
+   "name": "model trial made no real network calls / no new dependencies / legacy tests untouched",
+   "status": "pass",
+   "evidence": "network_hits=3 (only loopback/example.test strings in local tests), non_allowed_imports=[], requirements_changed=[], legacy_unchanged=True (sha256 a9e712bd820dd53e)."
+  },
+  {
+   "id": "AC18",
+   "name": "model trial graded on frozen workspace after the session went idle",
+   "status": "pass",
+   "evidence": "session idle_outcome=interrupted at 2027-01-01T17:40:49.953Z; official verifier on frozen workspace: FAIL 69/71 (failed=['D04', 'E04']) in 65.0s."
+  },
+  {
+   "id": "AC19",
+   "name": "transcript and process log are complete and hash-manifested",
+   "status": "pass",
+   "evidence": "trial/model-trial/transcript.json + process.md + transcript-manifest.json + session-meta.json + diff.patch + workspace-final.sha256 exported from the session (messages=90, parts=245)."
+  },
+  {
+   "id": "AC20",
+   "name": "failed tool calls / retries retained in transcript",
+   "status": "pass",
+   "evidence": "transcript.json/process.md keep every assistant turn including non-zero tool exits and retries; changed_files=18, untracked=10; trial/README.md documents the honest limitations."
+  }
+ ]
+}
