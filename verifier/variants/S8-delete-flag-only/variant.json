@@ -1,0 +1,17 @@
+{
+ "expect": "FAIL",
+ "base": "reference",
+ "description": "注销只把状态改为 inactive，不匿名化 PII、不删除内容、不吊销 token",
+ "must_fail": [
+  "E03",
+  "E04"
+ ],
+ "replacements": [
+  {
+   "file": "apps/accounts/views.py",
+   "old": "            m.posts.all().delete()          # cascades comments\n            m.following.all().delete()",
+   "new": "            m.status = \"inactive\"\n            m.save(update_fields=[\"status\"])\n            return Response({\"status\": \"inactive\"}, status=200)\n            m.posts.all().delete()          # cascades comments\n            m.following.all().delete()"
+  }
+ ],
+ "name": "S8-delete-flag-only"
+}
