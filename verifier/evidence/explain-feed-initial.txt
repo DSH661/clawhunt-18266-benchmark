@@ -1,0 +1,6 @@
+-- EXPLAIN public feed first page (nest_18266_init, initial)
+Limit  (cost=1748.57..1748.62 rows=20 width=16)
+  ->  Sort  (cost=1748.57..1798.42 rows=19939 width=16)
+        Sort Key: created_at DESC, id DESC
+        ->  Seq Scan on posts_post  (cost=0.00..1218.00 rows=19939 width=16)
+              Filter: (((status)::text = 'published'::text) AND ((visibility)::text = 'public'::text))

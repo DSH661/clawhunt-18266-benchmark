@@ -1,0 +1,4 @@
+-- EXPLAIN public feed first page (nest_18266_ref, reference)
+Limit  (cost=0.41..1.84 rows=20 width=16)
+  ->  Index Only Scan using ix_posts_public_feed on posts_post  (cost=0.41..1427.19 rows=19939 width=16)
+        Index Cond: ((status = 'published'::text) AND (visibility = 'public'::text))

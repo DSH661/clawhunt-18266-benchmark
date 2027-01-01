@@ -1,0 +1,3 @@
+-- EXPLAIN token lookup (nest_18266_init, initial)
+Seq Scan on accounts_authtoken  (cost=0.00..558.00 rows=1 width=8)
+  Filter: ((token)::text = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'::text)

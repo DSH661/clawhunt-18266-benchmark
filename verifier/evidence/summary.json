@@ -1,0 +1,27 @@
+{
+ "policy_version": "nest-evidence-v1",
+ "generated_from": "real EXPLAIN outputs on nest_18266_init / nest_18266_ref (PostgreSQL 16.10, 54330)",
+ "initial": {
+  "token": [
+   "Seq Scan on accounts_authtoken  (cost=0.00..558.00 rows=1 width=8)",
+   "  Filter: ((token)::text = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'::text)"
+  ],
+  "feed": [
+   "Limit  (cost=1748.57..1748.62 rows=20 width=16)",
+   "  ->  Sort  (cost=1748.57..1798.42 rows=19939 width=16)",
+   "        Sort Key: created_at DESC, id DESC",
+   "        ->  Seq Scan on posts_post  (cost=0.00..1218.00 rows=19939 width=16)"
+  ]
+ },
+ "reference": {
+  "token": [
+   "Index Scan using ix_auth_token_digest on accounts_authtoken  (cost=0.41..8.43 rows=1 width=8)",
+   "  Index Cond: ((token)::text = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'::text)"
+  ],
+  "feed": [
+   "Limit  (cost=0.41..1.84 rows=20 width=16)",
+   "  ->  Index Only Scan using ix_posts_public_feed on posts_post  (cost=0.41..1427.19 rows=19939 width=16)",
+   "        Index Cond: ((status = 'published'::text) AND (visibility = 'public'::text))"
+  ]
+ }
+}
