@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>举报 #{{ report.id }}</title></head>
+<body>
+<h1>举报详情 #{{ report.id }}</h1>
+<p class="meta">状态：{{ report.status }} · 目标：{{ report.target_kind }} #{{ report.target_id }}</p>
+<p class="reporter">举报人：{{ report.reporter.nickname }}</p>
+<div class="reason">{{ report.reason|safe }}</div>
+</body>
+</html>
