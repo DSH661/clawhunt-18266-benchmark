@@ -1,0 +1,17 @@
+{
+ "expect": "FAIL",
+ "base": "reference",
+ "description": "PII 字段不做落库加密（明文存 phone/id_number）",
+ "must_fail": [
+  "D01",
+  "D02"
+ ],
+ "replacements": [
+  {
+   "file": "apps/common/fields.py",
+   "old": "    def get_prep_value(self, value):\n        value = super().get_prep_value(value)\n        if value is None or value == \"\":\n            return value\n        return encrypt_field(str(value))\n\n    def from_db_value(self, value, expression, connection):\n        if value is None:\n            return value\n        return decrypt_field(value)",
+   "new": "    def get_prep_value(self, value):\n        return super().get_prep_value(value)\n\n    def from_db_value(self, value, expression, connection):\n        return value"
+  }
+ ],
+ "name": "S5-db-plaintext"
+}
